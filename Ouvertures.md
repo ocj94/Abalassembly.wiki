@@ -68,7 +68,23 @@ var r = AbaOpening.probe(board, 'black');  // null hors ouverture
 // r.moves = [{move:'a1d4', games:1615, w, l, d, winRate:0.56}, ...] trié par fréquence
 ```
 
-## Ce qui reste avant l'interface
+## La page Ouvertures (v1.27)
+
+L'interface est branchée : entrée **Ouvertures** dans le menu, arbre embarqué (35 Ko),
+aucun réseau. Deux consultations, toutes deux reposant sur une simple recherche par
+posRef — la mécanique testée :
+
+- **Position en cours** — si la partie est encore dans le répertoire, les coups joués
+  ensuite avec leur nombre de parties et leur taux de gain. Hors répertoire, la page
+  le dit au lieu d'inventer.
+- **Départ en Marguerite belge** — les 40 premiers coups connus, classés par fréquence.
+
+La **descente coup-à-coup** (cliquer un coup pour explorer la suite) n'est
+volontairement pas incluse : elle demande d'appliquer des coups sur une copie du
+plateau, ce qui n'a pas pu être vérifié de bout en bout. Deux modes sûrs valent
+mieux qu'un troisième approximatif.
+
+## Historique
 
 La descente coup-à-coup dans l'arbre (jouer un coup → obtenir le posRef enfant →
 afficher ses stats) doit être testée dans le contexte réel du jeu, où `board` est
