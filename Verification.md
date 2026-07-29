@@ -34,18 +34,22 @@ Rien n'empêchait la copie inline et la donnée de référence de diverger aprè
 `tablebase/audit-puzzles.js` rejoue chaque puzzle avec le solveur et le classe :
 offensif certifié, défensif certifié, sans solution, solution fausse, trivial.
 
-### La référence des cas connus
+### La référence des cas connus — vidée en v1.26
 
-L'audit a révélé 6 puzzles cassés (v1.23). Brancher le contrôle tel quel aurait
-rendu la CI rouge dès le premier jour — et une CI toujours rouge finit par être
-ignorée. Les 6 cas sont donc figés dans `tablebase/puzzles-baseline.json`, et le
-contrôle échoue seulement si :
+L'audit avait révélé 6 puzzles cassés (v1.23). Brancher le contrôle tel quel
+aurait rendu la CI rouge dès le premier jour — et une CI toujours rouge finit par
+être ignorée. Les 6 cas ont donc été figés dans `tablebase/puzzles-baseline.json`,
+le temps de les réparer.
 
-- un puzzle **non référencé** casse (régression) ;
-- un puzzle de la référence **ne casse plus** sans que la référence soit mise à jour.
+**C'est fait.** En v1.26, les 6 ont été remplacés par des puzzles défensifs minés
+dans les 2 589 parties MIGS et certifiés par le solveur : menace d'éjection
+réelle, et seulement 1 à 3 coups sur une cinquantaine qui la parent. L'audit
+donne maintenant 66 offensifs certifiés, 11 défensifs certifiés, 1 trivial,
+**zéro à corriger**.
 
-Le principe : interdire de reculer. Le but reste de **vider** cette liste, pas de
-vivre avec.
+La référence est vide : la CI échoue désormais dès qu'un puzzle casse, sans
+aucune exception tolérée. Elle reste en place pour le cas où un futur lot de
+puzzles devrait être introduit progressivement.
 
 ```bash
 node tablebase/audit-puzzles.js index.html --baseline tablebase/puzzles-baseline.json
