@@ -76,13 +76,33 @@ Deux lectures légitimes de la gouttière coexistent, au choix dans **Paramètre
 
 En replay, l'affichage ne dépend d'aucun de ces deux modes : la gouttière est reconstruite depuis les compteurs du snapshot affiché. `gutterMarbles` est un cumul de la partie entière, vidé seulement par `resetGutterPositions()` — s'y fier en replay revenait à montrer le score final sur toutes les positions.
 
+## Indices de coups : un calcul, deux vues
+
+Comme le rendu, le calcul des cases jouables ne doit exister qu'à un seul endroit. `computeMoveHints(sel, turn, board)` et `computePlayableCells(turn, board)` vivent en dehors de `drawBoard` et sont appelées à l'identique par la 2D et par la 1D — la 1D ne réimplémente rien, elle demande au même moteur et se contente de colorer la réponse.
+
+Ce point a été raté une première fois : le calcul vivait en clair *dans* `drawBoard`, écrit pour la 2D uniquement. L'extraire sans le réécrire demandait une preuve, pas une relecture — un test compare l'ancien algorithme et la nouvelle fonction sur six scénarios (bille seule, trio en ligne, coup en flèche, directions multiples) avant de considérer l'extraction sûre.
+
+En 1D, les couleurs reprennent exactement celles de la 2D : vert (`#4a9463`) pour une case libre où la sélection peut aller, rouge (`#e05c4b`) pour une bille adverse qu'elle peut pousser. Une règle stricte s'y ajoute :
+
+> Une bille n'est **jamais** teintée ni surlignée pour signaler qu'elle peut jouer. Sa couleur ne dit qu'une chose — noire ou blanche — et rien d'autre ne doit s'y superposer.
+
+Un premier essai enfreignait cette règle : les billes ayant au moins un coup légal étaient surlignées en vert avant sélection, sur le modèle du Mode Enfant en 2D (`computePlayableCells`). Retiré sur remarque directe : recolorer une pièce la rend illisible en tant que pièce. Un test dédié échoue si la règle CSS correspondante (`.c1d.jouable`, `lg-jouable`) réapparaît dans le fichier — `computePlayableCells` reste disponible pour le Mode Enfant en 2D, la 1D ne l'appelle simplement plus.
+
+## Repères de coordonnées en 1D
+
+Activés par le même réglage qu'en 2D (**Aides → Coordonnées des cases**), pas par un nouveau. Les lettres A–I sont directes ; les chiffres 1–9 demandent plus de soin, parce que la notation Aba-Pro n'est **pas** une grille cartésienne : ce sont des diagonales nord-ouest/sud-est, chacune repérée par son extrémité bas-droite.
+
+Concrètement, la diagonale 9 se termine en `e9` : son repère se pose donc au prolongement de cette case précise — une ligne plus bas, une colonne plus à droite — pas à l'aplomb de la rangée E. Se fier à « 9 contre la rangée E » (ce qu'on ferait sur une grille ordinaire) place le chiffre une ligne trop haut. Chaque repère est vérifié contre le vrai convertisseur `coordToABAPRO`, jamais contre une colonne recopiée à la main — c'est ce contrôle qui a révélé l'erreur de placement initiale.
+
+Les neuf repères dessinent ainsi les deux arêtes de l'angle bas-droit du plateau, qui se rejoignent sur le 5 : `1` à `5` en pied, au pas de deux colonnes ; `5` à `9` le long du bord, un cran par rangée. Le bord des repères reste parallèle au bord des cases — lettre et chiffre toujours à égale distance de la dernière case de leur rangée.
+
 ## Ajouter une vue
 
 1. Rendre à partir de `board`, jamais d'un état recopié.
 2. Faire aboutir chaque interaction à `handleClick(r, c)`.
 3. Répliquer les trois verrous d'interaction.
 4. Se brancher sur `drawBoard()` pour le rafraîchissement, via un `refreshXIfActive` sur le modèle existant.
-5. Ne réimplémenter aucune règle. S'il faut en écrire une, c'est que le moteur doit l'exposer.
+5. Ne réimplémenter aucune règle. S'il faut en écrire une, c'est que le moteur doit l'exposer — `computeMoveHints` et `computePlayableCells` en sont l'illustration pour les indices de coups.
 
 ## Vue 3D
 

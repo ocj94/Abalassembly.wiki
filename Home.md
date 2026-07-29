@@ -9,7 +9,7 @@ Documentation de référence, complémentaire au [README](https://github.com/ocj
 - **[Vérification continue](Verification)** — les trois contrôles qui tournent à chaque poussée
 - **[Ouvertures](Ouvertures)** — posRef vérifié par croisement + arbre de 90 positions avec taux de gain réels
 - **[Solveur d'éjection forcée](Solveur)** — l'équivalent Abalone d'un solveur de mat ; a révélé 6 puzzles cassés dans le jeu
-- **[Vues du plateau](Vues-du-plateau)** — 1D, 2D, 3D : un seul point d'entree, les options de rendu, et comment ajouter une vue
+- **[Vues du plateau](Vues-du-plateau)** — 1D, 2D, 3D : un seul point d'entrée, les options de rendu, les indices de coups, et comment ajouter une vue
 - **[Tablebases de finale](Tablebases)** — 2v2 et 3v2 résolues exhaustivement, méthode, formats, et pourquoi Abalone n'a pas besoin de tablebases
 
 ## Liens utiles
