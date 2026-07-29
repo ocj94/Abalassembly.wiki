@@ -41,6 +41,13 @@ Validé sur 4 scénarios synthétiques (position complète, milieu de partie ép
 
 Forme canonique d'une position parmi ses 12 symétries du plateau hexagonal (6 rotations à 60° × 2 avec/sans miroir). Les formules de rotation et de miroir sont vérifiées par calcul de clôture sur les 61 vraies cases — jamais recopiées à la main. Appliqué concrètement : confirme qu'aucun des 80 puzzles du jeu n'est le doublon géométrique d'un autre.
 
+## Rendu du plateau : un contrat unique
+
+`drawBoard(opts)` dessine **tous** les plateaux de l'application — partie, Éditeur, Puzzles, Analyse, Tutoriel — et les vues 1D et 3D se raccrochent au même cycle de rafraîchissement. Deux règles en découlent, détaillées dans **[Vues du plateau](Vues-du-plateau)** :
+
+- **Une vue ne connaît aucune règle du jeu.** Elle désigne une case et appelle `handleClick(r, c)`, point d'entrée unique du moteur. C'est ce qui rend les vues 1D et 2D interchangeables en cours de partie sans une ligne de code de synchronisation.
+- **Toute couche qui lit un état global de la partie est conditionnée par une option** (`hideGutter`, `hideGameOverlays`, `gutterCounts`), activée par défaut sur les plateaux qui ne sont pas la partie. Faute de quoi la flèche du dernier coup ou les billes éjectées de la partie précédente réapparaissent sur l'Éditeur — le défaut s'est produit deux fois, pour deux couches différentes, avant que le principe ne soit généralisé.
+
 ## Conventions de développement (pour qui contribue)
 
 - **Jamais de constante géométrique recopiée à la main** — toujours dérivée par calcul et vérifiée par un test de clôture ou de cohérence. Deux bugs réels de la session sont nés de constantes mal recopiées (une direction opposée, une fonction de tri de ligne) — repérés uniquement grâce à des tests qui comparaient au vrai moteur plutôt que de faire confiance à la logique écrite.
