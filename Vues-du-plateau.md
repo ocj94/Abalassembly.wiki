@@ -141,6 +141,23 @@ Les billes 3D avaient un matériau noir/blanc fixe, sans rapport avec le skin ch
 
 Restent hors de portée d'une simple couleur de base, et donc 2D uniquement : les veines dorées du skin Kintsugi, le nacrage du blanc.
 
+## Son et vibration : granulaires par vue
+
+Chaque vue a son propre profil sonore, réglable indépendamment dans les Paramètres. Par défaut : la 1D est entièrement silencieuse et sans vibration (une vue texte pensée pour la lecture concentrée), la 2D garde le son mais pas de vibration (le jeu « normal »), la 3D active les deux (l'expérience la plus immersive).
+
+Le gating ne s'applique qu'aux quatre micro-interactions **du plateau** — déplacement, poussée, éjection, sélection. Les événements globaux du jeu (victoire, badge débloqué, alerte de temps) restent sous le seul contrôle de l'interrupteur général « Son », inchangé : ils ne sont pas propres à une vue, un badge débloqué en 1D n'a pas de raison d'être silencieux juste parce que la 1D coupe le son des coups.
+
+> Le son garde l'interrupteur général comme coupe-circuit par-dessus le réglage par vue : même une vue autorisée reste muette si le son est coupé partout. La vibration n'avait pas d'équivalent global avant ce réglage — les trois cases par vue en sont le seul contrôle.
+
+## Bandeaux joueur : la même information, adaptée à chaque vue
+
+« Joueur 1 » / « Joueur 2 » (unifiant les anciennes formulations Vous/Adversaire/Joueur noir/Bot Noir…) s'accompagnent d'un repère visuel qui change de forme selon la vue, sans changer de sens :
+
+- En **2D et 3D**, une pastille ronde reprend la teinte réelle du skin actif — le même calcul que les billes 3D (teinte du milieu du dégradé).
+- En **1D**, une pastille ronde détonnerait dans une vue de texte monochrome sans rien de rond ni de coloré par ailleurs. Elle est remplacée par le symbole réel du plateau : `O` pour Joueur 1, `@` pour Joueur 2 — fixe, indépendant de la couleur réellement jouée, puisque « Joueur 1 » désigne un siège (la barre du bas), pas une couleur. La couleur du skin reste appliquée au caractère.
+
+**La taille du symbole 1D est mesurée, pas recopiée.** `getComputedStyle` lit la taille réellement rendue de `#board-1d-text` au moment de l'affichage, plutôt qu'une valeur dupliquée en dur qui aurait divergé au prochain réglage de la taille du plateau (déjà ajustée deux fois dans la même session). Les deux restent identiques automatiquement, sans code à resynchroniser manuellement à chaque changement.
+
 ## Ajouter une vue
 
 1. Rendre à partir de `board`, jamais d'un état recopié.
