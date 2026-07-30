@@ -119,6 +119,28 @@ Un conteneur unique, `#board-stage`, porte désormais seul la taille (640 px de 
 
 > Toute nouvelle vue rejoint `#board-stage` en `position:absolute; inset:0`, jamais avec sa propre largeur ou son propre centrage.
 
+## Caméra 3D : orbite, roulis, et contrôles au bouton
+
+La caméra orbite autour du plateau selon trois paramètres : `theta` (azimut, horizontal), `phi` (élévation, borné à `[0.15, π·0.49]` pour ne jamais montrer le plateau par en-dessous) et `radius` (distance, borné à `[12, 40]`). Le drag couvre `theta`/`phi`, la molette couvre `radius`. Un quatrième paramètre, `roll` (rotation autour de l'axe de visée lui-même), n'avait initialement aucun contrôle — impossible à faire au doigt sans un second point de contact, et la caméra ne le supportait même pas.
+
+**Le roulis, une fois par frame, en valeur absolue.** `camera.lookAt()` recalcule l'orientation avec un vecteur « haut » par défaut à *chaque image* — le roulis doit donc être réappliqué après coup (`camera.rotateZ(roll)`), et avec la valeur absolue de `roll`, pas un incrément : sinon il dérive de travers image après image, puisque `lookAt()` efface toute rotation accumulée au tour précédent.
+
+> `camera.up` ne reflète jamais un roulis appliqué par `rotateZ()` — c'est un simple indice donné à `lookAt()`, jamais réécrit ensuite. Le signal réel est l'orientation du quaternion (ce qui détermine ce qui apparaît à l'écran), obtenue en transformant l'axe Y local par ce quaternion. Un premier test avait vérifié `camera.up` par erreur, et ne prouvait donc rien.
+
+**Un seul panneau, une seule grille.** Les angles de vue prédéfinis et les 8 boutons zoom/rotation (X, Y, Z, zoom avant/arrière) partagent un unique conteneur en grille CSS à 4 colonnes, chaque bouton placé explicitement (`grid-column`/`grid-row`). Deux grilles séparées, alignées par des marges calculées à la main, ne peuvent pas produire un entrelacement précis entre colonnes de hauteurs différentes — le nombre de boutons dans chaque groupe a changé plusieurs fois en cours de route, et la disposition demandée entrelace des colonnes de 1, 2 et 4 boutons. Chaque bouton coupe la rotation automatique au clic, comme le glisser ou la molette le font déjà implicitement.
+
+> Compter des occurrences de texte dans le code source (`match(/poser\(/g).length`) ne prouve pas le nombre de boutons réellement créés : un seul appel écrit dans une boucle en produit N à l'exécution. La preuve correcte exécute le bloc de construction avec un faux DOM et compte les éléments réellement produits.
+
+## Couleurs des billes 3D : suivre le skin actif, pas une couleur figée
+
+Les billes 3D avaient un matériau noir/blanc fixe, sans rapport avec le skin choisi dans les paramètres. `MARBLE_SKINS` (une vingtaine de skins, chacun avec un dégradé de 3 à 5 teintes pour le noir et le blanc) et `boardTheme.blackStops`/`whiteStops` — remplis par `applyMarbleSkin()` à chaque changement de skin — sont la source unique déjà utilisée par `drawMarble()` en 2D. La 3D lit cette même source plutôt que de redéfinir des couleurs à part, qui auraient fini par diverger au premier nouveau skin ajouté.
+
+**Quelle teinte du dégradé.** La 2D simule le relief avec un dégradé radial synthétique — clair près d'un reflet dessiné, sombre dans une ombre dessinée. La 3D a une vraie lumière qui recrée ce relief par elle-même : les deux extrémités du dégradé 2D sont des artifices de ce rendu synthétique, pas la couleur « propre » du matériau. La teinte du **milieu** du dégradé sert de couleur de base au matériau `MeshStandardMaterial`, laissant l'éclairage réel de la scène produire highlight et ombre.
+
+**Rafraîchie à chaque synchro, pas seulement à la création.** La scène 3D est construite une seule fois par session (les visites suivantes appellent seulement `.sync()`, pas une reconstruction complète — voir plus haut). Sans réappliquer les couleurs à chaque `sync()`, un skin changé dans les Paramètres pendant que la 3D n'est pas affichée resterait figé sur l'ancien skin au prochain retour sur cette vue.
+
+Restent hors de portée d'une simple couleur de base, et donc 2D uniquement : les veines dorées du skin Kintsugi, le nacrage du blanc.
+
 ## Ajouter une vue
 
 1. Rendre à partir de `board`, jamais d'un état recopié.
