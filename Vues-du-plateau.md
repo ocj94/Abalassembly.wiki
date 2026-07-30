@@ -6,7 +6,7 @@ Le plateau se regarde de trois façons, sélectionnables par la bascule en haut 
 |---|---|---|---|
 | Support | `<pre>` texte | `<canvas>` | `<canvas>` WebGL (Three.js) |
 | Rendu | 61 caractères | dessin complet, skins, animations | scène éclairée, caméra orbitale |
-| Jouable | **oui** | oui | non (lecture seule) |
+| Jouable | **oui** | oui | **oui** |
 | Hors-ligne | oui | oui | oui (Three.js auto-hébergé) |
 
 ## Le principe : un seul point d'entrée
@@ -96,14 +96,34 @@ Concrètement, la diagonale 9 se termine en `e9` : son repère se pose donc au p
 
 Les neuf repères dessinent ainsi les deux arêtes de l'angle bas-droit du plateau, qui se rejoignent sur le 5 : `1` à `5` en pied, au pas de deux colonnes ; `5` à `9` le long du bord, un cran par rangée. Le bord des repères reste parallèle au bord des cases — lettre et chiffre toujours à égale distance de la dernière case de leur rangée.
 
+## Vue 3D : le picking
+
+La 3D est jouable. Comme les deux autres vues, elle ne fait que résoudre une interaction en `(r, c)` puis appeler `handleClick(r, c)` — le point d'entrée reste unique.
+
+**Cibles de picking dédiées, pas les meshes visibles.** Une tentation naturelle est de raycaster directement les trous et les billes affichés à l'écran. Deux raisons d'avoir préféré un plan invisible par case (`PlaneGeometry`, tagué `userData = {r, c}`), construit une fois et jamais reconstruit :
+
+- **Indépendance de l'état du plateau.** Une case vide (trou) et une case occupée (bille) sont deux géométries différentes ; une cible constante évite de recombiner deux tableaux à chaque clic, et reste valable même entre deux appels de `sync()`.
+- **Un défaut géométrique réel**, trouvé en testant avec un vrai moteur Three.js (`Raycaster` fonctionne en pur calcul, sans GPU — testable en Node). Le trou est un cylindre à capuchon en éventail de triangles, qui partagent un sommet central. Viser exactement le centre mathématique d'une case — ce qu'un joueur fait naturellement — pouvait rater ce sommet par un pur artefact flottant, dans un test qui rejouait un clic pixel-parfait au centre recalculé d'une case. Un plan (quatre sommets de coin, aucun sommet partagé) n'a pas ce défaut.
+
+**Tap contre glissé de caméra.** Le seuil est le même qu'en 2D (18 px de déplacement entre `pointerdown` et `pointerup`). En-deçà, c'est un tap : la case sous le pointeur est résolue et envoyée à `handleClick`. Au-delà, c'est un glisser de caméra, et rien n'est envoyé — sinon la moindre rotation de vue sélectionnerait une bille au passage. La rotation elle-même n'est jamais bloquée par ce seuil : même un tap fait déjà avancer imperceptiblement la caméra, comme sur les deux autres vues aucune interaction n'a d'effet de bord cosmétique inattendu.
+
+**Sélection et indices, mêmes fonctions que la 1D.** `computeMoveHints` et le tableau global `selected` pilotent des anneaux et des disques ajoutés à côté des billes (anneau doré = sélection, anneau rouge = poussée possible, disque vert = déplacement possible) — jamais une recoloration du matériau d'une bille. C'est l'exact analogue 3D de la règle déjà posée pour la 1D : *une bille ne dit qu'une chose, noire ou blanche, et rien d'autre ne s'y superpose.*
+
+`window.canInteractWithBoard()` (les mêmes trois verrous que partout ailleurs — partie finie, replay hors exploration de variante, tour de l'IA) est le nom canonique depuis que la 3D en a eu besoin ; `window._1dCanPlay` reste un alias.
+
+## Une seule boîte pour les trois vues
+
+Les trois vues doivent occuper exactement le même espace à l'écran, pour que changer de dimension ne déplace rien sous l'œil. Ça n'a pas toujours été le cas : chacune avait sa propre technique de dimensionnement — le canvas 2D via `max-width`/`height:auto` sur ses attributs natifs, la 1D via `aspect-ratio` + padding, la 3D via `aspect-ratio` seule. Deux media queries mobiles aggravaient l'écart : à certaines largeurs, `#board` et `#board-3d` recevaient chacun un `max-width` explicite, sans équivalent pour `#board-1d`, qui restait à sa taille naturelle pendant que les deux autres rétrécissaient ensemble.
+
+Un conteneur unique, `#board-stage`, porte désormais seul la taille (640 px de base, `max-width:100%`, `aspect-ratio:1`) et le centrage (`margin:0 auto`). Les trois vues ne sont plus que des enfants en `position:absolute; inset:0`, qui en remplissent chacune 100 % — bit pour bit la même boîte, quelle que soit celle qui est active. Les deux media queries ne redéclarent plus qu'une seule règle (`#board-stage { max-width: … }`) au lieu de deux tenues manuellement synchronisées.
+
+> Toute nouvelle vue rejoint `#board-stage` en `position:absolute; inset:0`, jamais avec sa propre largeur ou son propre centrage.
+
 ## Ajouter une vue
 
 1. Rendre à partir de `board`, jamais d'un état recopié.
 2. Faire aboutir chaque interaction à `handleClick(r, c)`.
-3. Répliquer les trois verrous d'interaction.
+3. Répliquer les trois verrous d'interaction (`canInteractWithBoard`).
 4. Se brancher sur `drawBoard()` pour le rafraîchissement, via un `refreshXIfActive` sur le modèle existant.
 5. Ne réimplémenter aucune règle. S'il faut en écrire une, c'est que le moteur doit l'exposer — `computeMoveHints` et `computePlayableCells` en sont l'illustration pour les indices de coups.
-
-## Vue 3D
-
-Actuellement en lecture seule : la scène se synchronise à chaque coup mais n'accepte pas de clic, faute de raycaster. La rendre jouable suppose d'attacher les coordonnées aux billes et aux trous, d'ajouter un `THREE.Raycaster`, et de distinguer un clic d'un glissé de caméra — puis de faire aboutir le tout à `handleClick`, comme les deux autres.
+6. Rejoindre `#board-stage` en `position:absolute; inset:0` — jamais une taille ou un centrage indépendants.
