@@ -149,6 +149,20 @@ Les billes 3D avaient un matériau noir/blanc fixe, sans rapport avec le skin ch
 
 Restent hors de portée d'une simple couleur de base, et donc 2D uniquement : les veines dorées du skin Kintsugi, le nacrage du blanc.
 
+## Skin du PLATEAU : une logique binaire, pas six thèmes
+
+`setBoardTheme()` définit six noms (`dark`, `forest`, `ocean`, `marble`, `gold`, `wood`), chacun avec ses propres `bg1`/`bg2`. Mais la fonction de rendu 2D ne teste jamais `bg1`/`bg2` — nulle part dans le fichier. Elle ne teste que `boardTheme.wood` : vrai ou faux. Les cinq thèmes autres que « bois » produisent donc un rendu **strictement identique** en 2D (surface grise neutre) ; `bg1`/`bg2` sont des propriétés mortes, définies mais jamais lues ailleurs.
+
+> Avant de synchroniser une vue sur une autre, lire le vrai code de rendu — pas seulement les propriétés que la fonction de réglage définit. Une propriété assignée n'est pas une preuve qu'elle est utilisée quelque part.
+
+La 3D reprend cette même logique binaire (`syncBoardTheme3D()`, appelée depuis `sync()` comme les couleurs de billes), avec des teintes reprises **directement** des vraies couleurs du rendu 2D bois (gouttière `#5a3a1e`, contour `#3a2614`) plutôt qu'une palette inventée à part. Si les cinq autres thèmes deviennent un jour visuellement distincts en 2D, c'est cette fonction qu'il faudra étendre — après avoir câblé la distinction côté 2D d'abord, puisque c'est la référence.
+
+## Un piège d'ordre entre fonctions sœurs
+
+`start3DScene()` construit son état (caméra, matériaux, boutons) puis appelle `sync()` une première fois pour peupler les billes. Une fonction ajoutée pour être appelée *depuis* `sync()` — mais dont la déclaration `let`/`const` se trouve **après** cet appel dans le même bloc — provoque une erreur de zone morte temporelle au tout premier chargement : `sync()` est elle-même hoistée (les déclarations `function` le sont toujours), donc l'appel ne plante pas immédiatement en apparence, mais tout ce qu'elle référence via une variable pas encore initialisée fait planter l'exécution en cascade, avant même que la caméra ou la boucle de rendu ne démarrent. Le plateau reste noir, sans message d'erreur visible ailleurs qu'en console.
+
+> Toute variable qu'une fonction sœur doit lire doit être déclarée **avant le premier appel** de cette fonction sœur — pas seulement avant sa propre définition. Un test qui exécute la fonction *isolément* avec ses propres variables factices ne peut pas voir ce genre de problème d'ordre : il faut exécuter la construction complète, dans l'ordre réel du fichier, pour le révéler.
+
 ## Son et vibration : granulaires par vue
 
 Chaque vue a son propre profil sonore, réglable indépendamment dans les Paramètres. Par défaut : la 1D est entièrement silencieuse et sans vibration (une vue texte pensée pour la lecture concentrée), la 2D garde le son mais pas de vibration (le jeu « normal »), la 3D active les deux (l'expérience la plus immersive).
