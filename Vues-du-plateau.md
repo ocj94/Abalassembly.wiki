@@ -149,13 +149,15 @@ Les billes 3D avaient un matériau noir/blanc fixe, sans rapport avec le skin ch
 
 Restent hors de portée d'une simple couleur de base, et donc 2D uniquement : les veines dorées du skin Kintsugi, le nacrage du blanc.
 
-## Skin du PLATEAU : une logique binaire, pas six thèmes
+## Skin du PLATEAU : cinq vrais thèmes, plus une logique binaire
 
-`setBoardTheme()` définit six noms (`dark`, `forest`, `ocean`, `marble`, `gold`, `wood`), chacun avec ses propres `bg1`/`bg2`. Mais la fonction de rendu 2D ne teste jamais `bg1`/`bg2` — nulle part dans le fichier. Elle ne teste que `boardTheme.wood` : vrai ou faux. Les cinq thèmes autres que « bois » produisent donc un rendu **strictement identique** en 2D (surface grise neutre) ; `bg1`/`bg2` sont des propriétés mortes, définies mais jamais lues ailleurs.
+`setBoardTheme()` définit six noms (`dark`, `forest`, `ocean`, `marble`, `gold`, `wood`). Jusqu'à la v1.39, la fonction de rendu 2D ne testait que `boardTheme.wood` : les cinq autres thèmes produisaient un rendu strictement identique, malgré des `bg1`/`bg2` définis mais jamais lus nulle part — des propriétés mortes.
 
 > Avant de synchroniser une vue sur une autre, lire le vrai code de rendu — pas seulement les propriétés que la fonction de réglage définit. Une propriété assignée n'est pas une preuve qu'elle est utilisée quelque part.
 
-La 3D reprend cette même logique binaire (`syncBoardTheme3D()`, appelée depuis `sync()` comme les couleurs de billes), avec des teintes reprises **directement** des vraies couleurs du rendu 2D bois (gouttière `#5a3a1e`, contour `#3a2614`) plutôt qu'une palette inventée à part. Si les cinq autres thèmes deviennent un jour visuellement distincts en 2D, c'est cette fonction qu'il faudra étendre — après avoir câblé la distinction côté 2D d'abord, puisque c'est la référence.
+Depuis la v1.40, `BOARD_SURFACE_THEMES` (une seule palette par thème : `gutterOuter`, `gutGrad`, `trim`, `surf`) alimente réellement le feutre, la gouttière et le contour en 2D — et `syncBoardTheme3D()` relit cette **même** source (`window.BOARD_SURFACE_THEMES`, exposée depuis le bloc `<script>` du rendu 2D) pour la couleur des trous et le fond de scène en 3D. Le bois reste un cas à part dans les deux vues — un traitement plus riche (grain, rivières de résine) qui ne se résume pas à deux couleurs, non concerné par cette palette partagée.
+
+> Le chantier a été retrouvé à moitié fait : `BOARD_SURFACE_THEMES` et `boardTheme.theme` existaient déjà, mais seul un quart du câblage 2D était branché, et la 3D n'avait pas été touchée du tout. Avant d'implémenter une fonctionnalité qui semble manquante, vérifier qu'elle n'a pas déjà été commencée ailleurs dans le fichier — ré-implémenter en double coûte plus cher que compléter.
 
 ## Un piège d'ordre entre fonctions sœurs
 
