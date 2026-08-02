@@ -139,6 +139,10 @@ La caméra orbite autour du plateau selon trois paramètres : `theta` (azimut, h
 
 **Les boutons côté (⚫/⚪) sont partagés avec la 2D, pas dupliqués.** Comme Y↺/Y↻, ils ne touchent que `window.boardRotation` — jamais l'élévation ni le rayon, contrairement à leur ancienne version en préréglage complet. C'est ce qui les rend compatibles avec le verrou (ils restent toujours actifs) et avec la 2D (qui n'a aucune notion d'élévation). Colorés selon le skin réellement actif plutôt que noir/blanc figé — même calcul que les billes 3D et les bandeaux joueur, rafraîchi à chaque redessin du plateau principal et à chaque synchronisation 3D.
 
+**Chaque bouton X/Y/Z affiche désormais l'angle courant après le clic** (un toast, comme `rotateBoard()` le fait déjà en 2D) — Y réutilise directement `theta3DToBoardRotation()`, donc affiche l'**exact** même nombre que la 2D pour le même état, pas une valeur de caméra qui aurait pu diverger visuellement.
+
+> **Un pas qui ne divise pas 360° rend le retour exact à zéro presque impossible par incréments.** Avec un pas de 11,5°, il faudrait 720 clics sur Y (pgcd(115, 3600) = 5) pour retomber exactement sur 0° — en pratique, jamais. La solution n'est pas de changer le pas (choisi délibérément), mais de rendre visible un raccourci déjà existant : les boutons ⚫/⚪ font un **assignment direct** (`boardRotation = 0`), pas un incrément — un moyen d'atteindre exactement un angle donné qui contourne le problème plutôt que de le résoudre par la force.
+
 ## Couleurs des billes 3D : suivre le skin actif, pas une couleur figée
 
 Les billes 3D avaient un matériau noir/blanc fixe, sans rapport avec le skin choisi dans les paramètres. `MARBLE_SKINS` (une vingtaine de skins, chacun avec un dégradé de 3 à 5 teintes pour le noir et le blanc) et `boardTheme.blackStops`/`whiteStops` — remplis par `applyMarbleSkin()` à chaque changement de skin — sont la source unique déjà utilisée par `drawMarble()` en 2D. La 3D lit cette même source plutôt que de redéfinir des couleurs à part, qui auraient fini par diverger au premier nouveau skin ajouté.
@@ -182,11 +186,17 @@ Le gating ne s'applique qu'aux quatre micro-interactions **du plateau** — dép
 
 **La taille du symbole 1D est mesurée, pas recopiée.** `getComputedStyle` lit la taille réellement rendue de `#board-1d-text` au moment de l'affichage, plutôt qu'une valeur dupliquée en dur qui aurait divergé au prochain réglage de la taille du plateau (déjà ajustée deux fois dans la même session). Les deux restent identiques automatiquement, sans code à resynchroniser manuellement à chaque changement.
 
-## Texture bois + résine époxy en 3D : une vraie surface, pas les trous
+## Texture bois + résine époxy en 3D : une vraie surface, et un vrai relief
 
 La surface de jeu en 3D (`top`, un hexagone extrudé) est un mesh **distinct** des trous individuels et du fond de scène — découvert en cherchant où appliquer un rendu riche : `holeMat`/`scene.background` ne couvrent que les creux et l'arrière-plan, jamais la « table » elle-même.
 
-La texture est générée procéduralement sur un canvas 2D (mêmes formules sinusoïdales que le grain et les rivières d'époxy du rendu 2D) puis convertie en `THREE.CanvasTexture` — zéro image externe, cohérent avec le mono-fichier. **Construite une seule fois et mise en cache** (`getWoodTexture()` retourne toujours la même référence) : `sync()` tourne à chaque coup, redessiner ce canvas à chaque fois serait un gâchis pour un résultat identique. Les 5 autres thèmes réutilisent le même point d'accroche (`syncBoardTheme3D()`) mais sans texture — une couleur unie tirée de `BOARD_SURFACE_THEMES`, appliquée aussi au socle (`base`), pas seulement aux trous.
+**Le grain du bois** est une texture procédurale (canvas 2D → `THREE.CanvasTexture`, zéro image externe) — 640×640, centre (320,320), exactement les coordonnées du canvas 2D de référence (`hexCoord` utilise `cx=cy=320`), pour occuper les mêmes proportions du plateau des deux côtés. Construite une seule fois et mise en cache (`getWoodTexture()` retourne toujours la même référence) : `sync()` tourne à chaque coup, redessiner ce canvas à chaque fois serait un gâchis pour un résultat identique.
+
+> **Une texture plate n'est pas un relief, même si le motif qu'elle dessine en a l'air.** Première tentative : les rivières d'époxy étaient peintes sur la texture du grain, avec le même tracé sinusoïdal que la 2D — visuellement plausible sur une capture d'écran, mais en 3D interactive, incliner la caméra ne révèle jamais aucune épaisseur, puisqu'il n'y en a pas. Signalé à raison : « il faut des sinusoïdes d'époxy **en 3D** ».
+
+**Les rivières d'époxy sont désormais une vraie géométrie** (`getRiverMeshes()`) : un ruban `ExtrudeGeometry` par rivière, suivant le même tracé sinusoïdal exact que la 2D (mêmes `y`/`amp`/`w`/`phase`, même formule `riverY`), converti de l'espace pixel 2D vers l'espace monde 3D par un simple facteur d'échelle (rayon réel du plateau ÷ demi-largeur du canvas 2D de référence) — pas une nouvelle proportion inventée. Matériau `MeshPhysicalMaterial` (transmission, clearcoat) pour un effet vitreux, légèrement en saillie sur le bois. Construites une seule fois et mises en cache comme la texture de grain, puis simplement ajoutées ou retirées du groupe de la scène selon que le thème bois est actif — jamais reconstruites, jamais dupliquées sur des appels répétés.
+
+Les 5 autres thèmes réutilisent le même point d'accroche (`syncBoardTheme3D()`) mais sans texture ni rivières — une couleur unie tirée de `BOARD_SURFACE_THEMES`, appliquée aussi au socle (`base`), pas seulement aux trous.
 
 ## Mode commentateur : pur observateur, jamais un accès direct à l'état du jeu
 
