@@ -182,6 +182,30 @@ Le gating ne s'applique qu'aux quatre micro-interactions **du plateau** — dép
 
 **La taille du symbole 1D est mesurée, pas recopiée.** `getComputedStyle` lit la taille réellement rendue de `#board-1d-text` au moment de l'affichage, plutôt qu'une valeur dupliquée en dur qui aurait divergé au prochain réglage de la taille du plateau (déjà ajustée deux fois dans la même session). Les deux restent identiques automatiquement, sans code à resynchroniser manuellement à chaque changement.
 
+## Texture bois + résine époxy en 3D : une vraie surface, pas les trous
+
+La surface de jeu en 3D (`top`, un hexagone extrudé) est un mesh **distinct** des trous individuels et du fond de scène — découvert en cherchant où appliquer un rendu riche : `holeMat`/`scene.background` ne couvrent que les creux et l'arrière-plan, jamais la « table » elle-même.
+
+La texture est générée procéduralement sur un canvas 2D (mêmes formules sinusoïdales que le grain et les rivières d'époxy du rendu 2D) puis convertie en `THREE.CanvasTexture` — zéro image externe, cohérent avec le mono-fichier. **Construite une seule fois et mise en cache** (`getWoodTexture()` retourne toujours la même référence) : `sync()` tourne à chaque coup, redessiner ce canvas à chaque fois serait un gâchis pour un résultat identique. Les 5 autres thèmes réutilisent le même point d'accroche (`syncBoardTheme3D()`) mais sans texture — une couleur unie tirée de `BOARD_SURFACE_THEMES`, appliquée aussi au socle (`base`), pas seulement aux trous.
+
+## Mode commentateur : pur observateur, jamais un accès direct à l'état du jeu
+
+Le fichier expose déjà un système d'événements publics documenté (`abalassembly:movePlayed`, `gameOver`, `positionChanged`), pensé pour des outils externes. Le panneau de stats des deux joueurs est construit en écoutant **uniquement** ces événements — comme le ferait un outil tiers — sans toucher une seule ligne du moteur de jeu. C'est la preuve que ce système d'événements, déjà là, sert à quelque chose au-delà de sa documentation.
+
+> `capturedByBlack` compte en réalité les billes **blanches** éjectées par les noirs — l'inverse de ce que le nom suggère (nommage historique du fichier). Toute nouvelle fonctionnalité qui lit ces compteurs doit vérifier ce sens avant de les afficher, pas se fier à l'intuition du nom.
+
+## Mode projecteur : plusieurs fenêtres, un seul état, synchronisées sans serveur
+
+`?projector=1d|2d|3d` dans l'URL bascule la page en mode spectateur plein écran : `#board-stage` est **réparenté** (déplacé, jamais cloné — le même élément, avec tous ses écouteurs et références JS intacts) dans un conteneur dédié, et le reste de l'interface disparaît en CSS (`body.projector-mode > *:not(#projector-root) { display:none }`).
+
+La synchronisation entre fenêtres passe par `BroadcastChannel`, une API native du navigateur : aucune dépendance, aucun serveur, seule contrainte réelle — les fenêtres doivent partager la même origine (trivialement vrai ici, c'est le même fichier ouvert plusieurs fois). La fenêtre principale émet l'état à chaque `drawBoard()` du plateau principal ; chaque fenêtre projecteur reçoit et redessine.
+
+> `let board`/`let boardTheme` sont des déclarations lexicales, pas des `var` : invisibles via `window.board`/`window.boardTheme` depuis un autre bloc `<script>`. Le code de réception du mode projecteur vit délibérément dans le **même** bloc que ces déclarations, pour muter `board`/`selected`/`currentTurn`/`boardTheme` par identifiant nu en toute fiabilité — `window.boardRotation`, lui, est une propriété explicite de `window` (voir plus haut) et reste lisible de partout.
+
+**Le verrou d'interaction canonique ne suffisait pas partout.** `canInteractWithBoard()` est déjà utilisé par la 1D et la 3D, mais le clic 2D principal et le glisser-déposer souris avaient chacun leur **propre copie** des mêmes vérifications, sans jamais appeler la fonction partagée — une vraie duplication trouvée en vérifiant, pas supposée. Le mode projecteur ajoute son verrou aux trois endroits : la fonction canonique, et les deux points qui la contournaient.
+
+> Un « seul point d'entrée » documenté (`handleClick`) ne garantit pas un seul point de **garde** : chaque appelant peut avoir sa propre copie du verrou avant d'y arriver. Vérifier chaque appelant, pas seulement la fonction canonique, avant de supposer qu'un nouveau verrou s'applique partout.
+
 ## Ajouter une vue
 
 1. Rendre à partir de `board`, jamais d'un état recopié.
