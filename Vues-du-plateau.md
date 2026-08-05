@@ -198,7 +198,21 @@ La surface de jeu en 3D (`top`, un hexagone extrudé) est un mesh **distinct** d
 
 **Les rivières d'époxy sont désormais une vraie géométrie** (`getRiverMeshes()`) : un ruban `ExtrudeGeometry` par rivière, suivant le même tracé sinusoïdal exact que la 2D (mêmes `y`/`amp`/`w`/`phase`, même formule `riverY`), converti de l'espace pixel 2D vers l'espace monde 3D par un simple facteur d'échelle (rayon réel du plateau ÷ demi-largeur du canvas 2D de référence) — pas une nouvelle proportion inventée. Matériau `MeshPhysicalMaterial` (transmission, clearcoat) pour un effet vitreux, légèrement en saillie sur le bois. Construites une seule fois et mises en cache comme la texture de grain, puis simplement ajoutées ou retirées du groupe de la scène selon que le thème bois est actif — jamais reconstruites, jamais dupliquées sur des appels répétés.
 
-Les 5 autres thèmes réutilisent le même point d'accroche (`syncBoardTheme3D()`) mais sans texture ni rivières — une couleur unie tirée de `BOARD_SURFACE_THEMES`, appliquée aussi au socle (`base`), pas seulement aux trous.
+## Jour/Nuit : un second axe sur les thèmes de plateau, un theme à la fois
+
+`resolveThemeColors(nom, estNuit)` résout les couleurs réelles d'un thème, qu'il soit **plat** (une seule teinte, les 5 thèmes d'origine) ou **jour/nuit** (`{day:{...}, night:{...}}`, Volcanique — le premier). Un seul point de lecture, utilisé à l'identique en 2D et en 3D, retrocompatible par construction : un thème plat ignore silencieusement le drapeau `night`, jamais d'erreur, jamais de branche spéciale à ajouter ailleurs pour les thèmes qui n'ont pas encore de variante.
+
+> **Vérifier une couleur choisie à l'œil contre la vraie photo de référence, pas contre son propre souvenir de la photo.** Première tentative sur Volcanique : couleurs plausibles mais inventées, trop chaudes et brunes. Corrigé en échantillonnant programmatiquement les pixels de la photo fournie (filtrage par teinte pour isoler la roche du hors-sujet, puis les veines de lave par plage de couleur) — la vraie roche est un gris-noir neutre, les veines beaucoup plus ternes le jour qu'intenses la nuit. Choisir « à l'œil » depuis la description d'une image reste une supposition, pas une mesure.
+
+## Textures procédurales pour les 6 thèmes de plateau — 2D et 3D, deux contraintes différentes
+
+Jusqu'à la v1.43, seul le bois avait une vraie texture (grain + rivières) ; les 5 autres thèmes (et Volcanique à son arrivée) n'étaient que des dégradés unis. Chaque thème a désormais sa propre texture, choisie pour sa matière plutôt qu'un même bruit générique partout : verre lisse à reflets courbes pour Obsidian, ondulations et taches de lumière pour Océan, veines turbulentes pour Marbre, rayures fines et reflet diagonal pour Or, taches organiques pour Forêt, fissures en marche aléatoire ramifiée pour Volcanique (couleur de lave différente jour/nuit, pas seulement plus sombre).
+
+**La 3D et la 2D partagent le même dessin, mais pas la même contrainte de performance.** En 3D, une texture est construite une fois et posée sur un mesh qui ne change pas — la mettre en cache est confortable, pas vital. En **2D**, `drawBoard()` redessine le canvas entier à chaque coup et à chaque survol : peindre une texture avec `Math.random()` à chaque appel aurait été lent, et surtout **instable visuellement** — le motif aurait changé de forme à chaque redessin, puisque `Math.random()` ne redonne jamais la même valeur. La solution : peindre chaque texture une seule fois sur un canvas hors-écran mis en cache par `(thème, jour/nuit)`, puis la coller (`drawImage`) à chaque redessin — aussi rapide qu'un dégradé, motif parfaitement stable. Vérifié explicitement par un test qui appelle la fonction 20 fois de suite et confirme zéro reconstruction.
+
+> Un mécanisme de mise en cache qui fonctionne pour un cas d'usage (la 3D, qui redessine rarement) ne se généralise pas automatiquement à un autre (la 2D, qui redessine sans cesse) sans vérifier la fréquence réelle d'appel. La performance et la stabilité visuelle sont deux raisons indépendantes d'avoir mis en cache ici — l'une ou l'autre aurait suffi à justifier le choix.
+
+La lueur (`emissive`) reste réservée à Volcanique pour l'instant (jour discret, nuit intense) — même logique progressive que jour/nuit : un thème à la fois, les autres pourront suivre plus tard.
 
 ## Mode commentateur : pur observateur, jamais un accès direct à l'état du jeu
 

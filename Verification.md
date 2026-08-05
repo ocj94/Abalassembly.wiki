@@ -61,3 +61,11 @@ Un garde-fou qui ne casse jamais ne protège de rien. Avant la mise en ligne, le
 trois contrôles ont été simulés localement, dont un **test négatif** : en retirant
 deux cas de la référence, l'audit sort bien en code 1 et nomme les puzzles
 fautifs. Les codes de sortie ont été contrôlés un à un.
+
+## Un fichier temporaire d'extraction peut mentir sans qu'aucun test n'échoue
+
+Plusieurs tests extraient un segment de rendu du vrai fichier une fois, l'écrivent dans `/tmp/render_snippet*.js`, puis le relisent à chaque exécution — pour éviter de re-parser le fichier de 3 Mo à chaque lancement. Mais ces fichiers `/tmp` survivent d'un tour de conversation à l'autre, **alors que le vrai fichier continue de changer**. Deux segments extraits avant l'ajout des textures de thème (v1.44) sont restés en place après : les tests qui les relisaient passaient au vert, mais contre du code qui n'existait déjà plus dans `work.html` — une fausse confiance totale, sans qu'aucune assertion n'échoue puisque le code testé lui-même était périmé.
+
+> Un test qui relit un fichier `/tmp` extrait à un tour précédent doit être regénéré avant d'être considéré comme une preuve — surtout après une modification du code source qu'il est censé vérifier. Une extraction fraîche à chaque lancement coûte un peu de temps ; une extraction périmée ne coûte rien mais ne prouve rien non plus.
+
+Repéré en corrigeant des tests en ricochet après l'ajout des textures de thème (v1.44) : un test passait au vert de façon suspecte alors que d'autres, plus récents, échouaient sur la même fonction — le signal qui a mené à vérifier l'âge du fichier `/tmp` plutôt que la logique du test lui-même.
