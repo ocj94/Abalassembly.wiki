@@ -214,6 +214,14 @@ Jusqu'à la v1.43, seul le bois avait une vraie texture (grain + rivières) ; le
 
 La lueur (`emissive`) reste réservée à Volcanique pour l'instant (jour discret, nuit intense) — même logique progressive que jour/nuit : un thème à la fois, les autres pourront suivre plus tard.
 
+## Fissures de lave (Volcanique) : le même chemin que les rivières d'époxy, du peint au relief
+
+Les fissures ont d'abord existé comme la première version des rivières d'époxy avant elles — peintes à plat sur la texture du plateau en 3D, pas une géométrie. Corrigé en suivant exactement le même chemin : `getLavaCrackMeshes(night)` construit un tube (`THREE.TubeGeometry`) par fissure, au matériau émissif, converti vers l'espace monde 3D par le même facteur d'échelle que les rivières. La texture 3D du plateau volcanique ne porte plus que la roche et les pores — les fissures ne sont plus peintes dessus, elles sont en relief, mises en cache par jour/nuit, ajoutées ou retirées du groupe de la scène selon le thème actif.
+
+**Le tracé lui-même — une marche aléatoire ramifiée — est désormais généré une seule fois et partagé** entre la 2D (qui continue de le peindre à plat, faute de géométrie) et la 3D (qui en fait des tubes). `window.genererFissures(nb)` renvoie des données pures (un tableau de points), pas un dessin — un seul générateur, deux consommateurs, exactement le même principe que `y`/`amp`/`w`/`phase` déjà partagés entre les rivières 2D et 3D.
+
+> **Centraliser un calcul dupliqué révèle parfois un bug qu'aucune des deux copies ne montrait seule.** L'ancien code peignait le halo nocturne (large, doux) et le trait fin par-dessus (le cœur de la fissure) avec deux appels indépendants à la même fonction de dessin — chacun relançant son propre tirage aléatoire. Résultat : le halo et le trait ne suivaient PAS le même tracé, la lueur ne « collait » pas visuellement à la fissure, sans qu'aucun test unitaire sur l'une ou l'autre couche ne le remarque puisque chacune était individuellement cohérente avec elle-même. En générant le tracé une seule fois et en le redessinant deux fois avec des styles différents, le halo entoure désormais réellement le trait — un bug purement visuel, invisible dans le code tant qu'on ne le centralise pas.
+
 ## Mode commentateur : pur observateur, jamais un accès direct à l'état du jeu
 
 Le fichier expose déjà un système d'événements publics documenté (`abalassembly:movePlayed`, `gameOver`, `positionChanged`), pensé pour des outils externes. Le panneau de stats des deux joueurs est construit en écoutant **uniquement** ces événements — comme le ferait un outil tiers — sans toucher une seule ligne du moteur de jeu. C'est la preuve que ce système d'événements, déjà là, sert à quelque chose au-delà de sa documentation.
