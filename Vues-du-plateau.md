@@ -222,6 +222,16 @@ Les fissures ont d'abord existé comme la première version des rivières d'épo
 
 > **Centraliser un calcul dupliqué révèle parfois un bug qu'aucune des deux copies ne montrait seule.** L'ancien code peignait le halo nocturne (large, doux) et le trait fin par-dessus (le cœur de la fissure) avec deux appels indépendants à la même fonction de dessin — chacun relançant son propre tirage aléatoire. Résultat : le halo et le trait ne suivaient PAS le même tracé, la lueur ne « collait » pas visuellement à la fissure, sans qu'aucun test unitaire sur l'une ou l'autre couche ne le remarque puisque chacune était individuellement cohérente avec elle-même. En générant le tracé une seule fois et en le redessinant deux fois avec des styles différents, le halo entoure désormais réellement le trait — un bug purement visuel, invisible dans le code tant qu'on ne le centralise pas.
 
+## Moteur générique de matériaux par COUCHES — la base du créateur de plateau à venir
+
+Demandé par Olivier : un éditeur visuel (curseurs + aperçu live 2D/3D) pour créer ses propres thèmes de plateau. Un éditeur a besoin de quelque chose de réglable derrière lui — cette étape pose cette base, **sans aucun changement visuel** : les 6 thèmes existants deviennent des données plutôt que du code figé, vérifiés par rendu réel (capture d'écran dans un navigateur headless) pour confirmer qu'ils restent identiques à l'œil.
+
+Avant, chaque thème était un bloc `if/else` codé en dur, **dupliqué à l'identique** entre le peintre 2D et le peintre 3D — deux copies de six recettes à maintenir en double à chaque changement. `window.LAYER_TYPES` catalogue désormais 11 motifs réutilisables (dégradé, courbes larges, poussière, vagues, caustiques, veines turbulentes, rayures fines, reflet diagonal, taches organiques, pores, fissures), chacun une fonction pure : contexte canvas + paramètres → dessin. `window.THEME_RECIPES` associe chaque thème à une liste ordonnée de couches avec leurs paramètres — les couleurs restent résolues dynamiquement via `resolveThemeColors`, seule la structure (quels motifs, dans quel ordre, avec quelles plages de valeurs) devient une recette. `window.peindreCouches` exécute une recette sur un contexte donné. Les deux peintres (2D et 3D) appellent désormais ce même moteur.
+
+Volcanique garde sa particularité (fissures peintes en 2D, vraie géométrie en 3D depuis la section précédente) via une simple option de la recette (`{ sansFissures: true }`), pas un chemin de code séparé — la différence 2D/3D est un paramètre, pas une duplication.
+
+> **Un thème personnalisé (à venir) sera juste une recette de plus, gérée exactement comme les 6 autres — pas un code spécial à part.** C'est le test de tout moteur généralisé fait correctement : la prochaine extension ne devrait pas nécessiter de nouvelle branche, seulement une nouvelle entrée de données.
+
 ## Mode commentateur : pur observateur, jamais un accès direct à l'état du jeu
 
 Le fichier expose déjà un système d'événements publics documenté (`abalassembly:movePlayed`, `gameOver`, `positionChanged`), pensé pour des outils externes. Le panneau de stats des deux joueurs est construit en écoutant **uniquement** ces événements — comme le ferait un outil tiers — sans toucher une seule ligne du moteur de jeu. C'est la preuve que ce système d'événements, déjà là, sert à quelque chose au-delà de sa documentation.
