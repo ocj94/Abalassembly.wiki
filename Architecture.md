@@ -134,3 +134,27 @@ Mode Enfant.
 > tous les `onclick=` inline du fichier — structurellement nécessaires dans
 > un mono-fichier sans build. Un correctif généré sans lire le code réel
 > peut casser exactement ce qu'il prétend sécuriser.
+
+## `monCamp()` / `estMonTour()` : un point de vérité pour « qui je suis » (v1.49)
+
+Le bug « noir = moi » — supposer en dur que le joueur humain tient toujours
+les noirs, faux dès qu'il joue blanc — s'était produit indépendamment à
+trois endroits : l'horloge (`_clockMine()`), l'attribution de la heatmap
+(un `_mine` local), et les métriques de style (`recordPlayerMove`, un
+`_myCol` local). Chacun avait déjà été corrigé individuellement, avec
+exactement la même logique recopiée trois fois plutôt que centralisée.
+
+`monCamp()` est désormais l'unique source : la couleur que l'humain tient
+réellement (`humanColor` en mode IA, convention « noir = joueur local » en
+mode 2 joueurs locaux — les deux joueurs partagent le même profil sur
+l'appareil). `estMonTour()` l'accompagne pour les appelants qui posent la
+question « est-ce mon tour ? » plutôt que « quelle couleur je tiens ? ».
+
+> **Ceci n'était pas la correction d'un bug** — les trois anciennes
+> implémentations étaient déjà correctes individuellement, vérifié avant
+> de toucher au code. C'était une consolidation pure : le risque n'est
+> donc pas dans le comportement (identique, vérifié sur 6 scénarios
+> `gameMode`/`humanColor` par comparaison directe aux 3 anciennes
+> versions), mais dans l'oubli d'un site d'appel lors du remplacement — un
+> `grep` du nom supprimé après coup, pas seulement une relecture, est ce
+> qui a permis de confirmer qu'aucun ne subsistait.

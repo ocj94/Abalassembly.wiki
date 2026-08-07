@@ -285,3 +285,39 @@ autres » — dix fois de suite, sans exception.
 > (couleurs différentes, motifs différents) peuvent malgré tout produire un
 > rendu visuellement proche une fois les calques superposés — seule une
 > vraie mesure sur les pixels le confirme.
+
+## Créateur de plateau (v1.49) : un thème perso n'est jamais du nouveau code
+
+Demandé depuis la v1.46, posé comme infrastructure sans être construit —
+c'est désormais fait (Profil → Personnaliser le plateau → « 🧪 Créateur de
+plateau »). Le principe annoncé à l'époque tient : « un thème personnalisé
+sera juste une recette de plus, gérée exactement comme les autres ».
+
+Deux curseurs génériques post-traitent la liste de couches renvoyée par
+n'importe laquelle des 16 recettes existantes — `creatorScaleLayers(couches,
+densite, intensite)` multiplie le nombre d'éléments (`n`) de chaque couche
+par `densite`, et tous les canaux de transparence (`alpha`, `alphaMin`,
+`alphaMax`, `alphaPic`) par `intensite`, bornés à `[0,1]` et à un minimum
+d'un élément. Deux opérations génériques, aucun code spécifique par thème :
+elles marchent identiquement sur les 16 recettes intégrées.
+
+`creatorRegisterPerso()` enregistre le résultat (base + couleurs choisies)
+directement dans `BOARD_SURFACE_THEMES.perso` et `THEME_RECIPES.perso` — les
+mêmes registres globaux que les 16 autres thèmes. À partir de là, « perso »
+est un thème comme n'importe quel autre pour tout le reste du code : la 3D
+en hérite automatiquement, sans une seule ligne de son code touchée, la
+preuve la plus concrète que le moteur de couches de la v1.46 tient sa
+promesse.
+
+**Persistance en données pures, jamais en code sérialisé** :
+`localStorage` ne stocke que `{base, c1, c2, gutter, densite, intensite}`
+(du JSON texte), jamais une fonction. Au chargement, une vraie fonction
+recette est reconstruite à partir de ces données — cohérent avec le principe
+« recette = données » posé en v1.46, pas une exception pour le cas
+personnalisé.
+
+> **L'aperçu live n'existe qu'en 2D.** Un aperçu 3D en direct dans le
+> panneau demanderait sa propre mini-scène Three.js dédiée — un chantier à
+> part, pas fait ici. La 3D fonctionne correctement une fois le thème
+> appliqué au vrai plateau (héritage automatique déjà prouvé), simplement
+> sans aperçu avant de cliquer « Appliquer ».
