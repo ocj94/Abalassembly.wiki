@@ -258,3 +258,30 @@ La synchronisation entre fenêtres passe par `BroadcastChannel`, une API native 
 4. Se brancher sur `drawBoard()` pour le rafraîchissement, via un `refreshXIfActive` sur le modèle existant.
 5. Ne réimplémenter aucune règle. S'il faut en écrire une, c'est que le moteur doit l'exposer — `computeMoveHints` et `computePlayableCells` en sont l'illustration pour les indices de coups.
 6. Rejoindre `#board-stage` en `position:absolute; inset:0` — jamais une taille ou un centrage indépendants.
+
+## 10 nouveaux thèmes de matériaux (v1.48) : la mise à l'épreuve du moteur de couches
+
+Métal, Bronze, Cuivre, Ardoise, Granite, Verre, Béton, Corail, Glace,
+Carbone — le premier vrai test à grande échelle du moteur générique posé en
+v1.46. Chaque thème n'ajoute que deux choses : une palette dans
+`BOARD_SURFACE_THEMES` (gouttière, dégradé, contour, surface) et une recette
+dans `THEME_RECIPES`, assemblée à partir des 11 motifs déjà catalogués —
+grain directionnel (`rayures_fines`) pour le métal brossé, patine organique
+(`taches_organiques`) pour le bronze et le cuivre, mouchetis sel-et-poivre
+(deux couches `poussiere` superposées, une claire une sombre) pour le
+granite, caustiques et reflet vif pour le verre et la glace. Aucun nouveau
+type de couche n'a été nécessaire.
+
+**La 3D hérite des 10 thèmes sans qu'une seule ligne de son code n'ait été
+touchée** — `peindreTextureTheme` (3D, autre bloc `<script>`) et
+`peindreTextureTheme2D` lisent le même `window.THEME_RECIPES`. C'est la
+validation la plus concrète possible du principe posé en v1.46 : « un thème
+personnalisé sera juste une recette de plus, gérée exactement comme les
+autres » — dix fois de suite, sans exception.
+
+> Vérifié par comparaison de pixels réels, pas seulement à l'œil : les 10
+> nouveaux thèmes sont tous mesurablement distincts entre eux et des 6
+> thèmes existants. Deux recettes qui semblent différentes en lisant le code
+> (couleurs différentes, motifs différents) peuvent malgré tout produire un
+> rendu visuellement proche une fois les calques superposés — seule une
+> vraie mesure sur les pixels le confirme.

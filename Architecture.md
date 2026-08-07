@@ -53,3 +53,84 @@ Forme canonique d'une position parmi ses 12 symétries du plateau hexagonal (6 r
 - **Jamais de constante géométrique recopiée à la main** — toujours dérivée par calcul et vérifiée par un test de clôture ou de cohérence. Deux bugs réels de la session sont nés de constantes mal recopiées (une direction opposée, une fonction de tri de ligne) — repérés uniquement grâce à des tests qui comparaient au vrai moteur plutôt que de faire confiance à la logique écrite.
 - **Toute nouvelle fonctionnalité touchant au moteur est testée contre le vrai moteur**, jamais une réimplémentation isolée jugée sur sa seule cohérence interne.
 - **Mono-fichier préservé** côté jeu : pas de build, pas de `node_modules`, distribution par simple copie du HTML.
+
+## Mode AR : le pont entre la détection photo et le flux vidéo live
+
+Ajouté en v1.48, mais sans ajouter de logique de jeu nouvelle : le mode AR
+(Détection → AR Live) réutilise **telles quelles** les fonctions déjà
+validées de la détection photo (`detComputeHomography`, `detApplyHomography`,
+`detSamplePatch`, `detClassify`) et du moteur de jeu (`validateMove`,
+`applyMove`, `undoMove`, `evaluateBoard`) — aucune n'a été réimplémentée pour
+l'occasion, contrairement à un prototype externe proposé qui refaisait sa
+propre géométrie de coups légaux et sa propre heuristique de « meilleur
+coup » en React, incompatible avec le principe mono-fichier vanilla du
+projet.
+
+**Le point technique délicat** : les coups légaux et le meilleur coup
+dépendent de `validateMove`/`applyMove`/`evaluateBoard`, qui lisent tous le
+`board` global de la partie réelle — pas le plateau détecté par la caméra.
+La solution retenue : échanger temporairement `board` (et les compteurs de
+capture) pour le plateau AR, calculer, puis restaurer — **toujours de façon
+synchrone, jamais de `await` entre l'échange et la restauration**, ce qui
+garantit qu'aucune autre partie de l'application ne peut lire un état
+incohérent pendant le calcul. Vérifié explicitement : après tout calcul AR
+(coups légaux ou meilleur coup), le `board` et les compteurs de capture
+réels sont comparés bit à bit à leur valeur d'avant l'appel.
+
+> `detRcToAx` (détection) et `rcToAxial` (moteur de jeu) se sont révélées
+> être **exactement** la même formule, vérifié avant d'écrire une seule
+> ligne du mode AR — c'est ce qui rend l'échange de `board` sûr : les
+> indices `(r,c)` du plateau détecté par caméra sont directement compatibles
+> avec ceux qu'attend le vrai moteur, sans table de conversion.
+
+## 10 nouveaux thèmes de plateau, un seul mécanisme (v1.48)
+
+Métal, Bronze, Cuivre, Ardoise, Granite, Verre, Béton, Corail, Glace,
+Carbone — chacun avec sa propre gouttière colorée (`gutterOuter`/`gutGrad`/
+`trim`/`surf`) et sa propre recette de couches (`THEME_RECIPES`), construits
+exclusivement à partir des 11 motifs déjà catalogués par le moteur générique
+de la v1.46 (voir [Vues du plateau](Vues-du-plateau)) — aucun nouveau type
+de couche créé. La 3D hérite des 10 nouveaux thèmes **sans une seule ligne
+de code 3D modifiée** : `peindreTextureTheme` (3D) et `peindreTextureTheme2D`
+consomment le même `window.THEME_RECIPES` — la preuve que le refactor en
+moteur de couches de la v1.46 tient sa promesse à sa première vraie mise à
+l'épreuve à grande échelle.
+
+> Vérifié par comparaison de pixels réels (pas seulement « le code
+> s'exécute ») que les 10 nouveaux thèmes sont visuellement distincts entre
+> eux et des thèmes existants — deux recettes qui ne diffèrent que par une
+> teinte proche peuvent sembler différentes dans le code et se révéler
+> quasi identiques une fois rendues.
+
+## Audit de sécurité externe : fact-checké avant d'agir, pas appliqué tel quel
+
+Un audit de sécurité produit par un outil externe a signalé 5 points sur le
+fichier déployé. Vérifiés un par un contre le code réel avant toute
+correction :
+
+| Signalement | Verdict |
+|---|---|
+| Pas de CSP | **Faux** — CSP complète déjà présente |
+| Clé AES stockée en `localStorage` | **Faux** — dérivée par PBKDF2, gardée en mémoire uniquement, jamais persistée |
+| XSS via `innerHTML` sur le pseudo | **Faux** — déjà échappé via `escapeHtml()` |
+| Upload photo sans limite de taille | **Vrai** |
+| Sortie Mode Enfant par calcul trop simple | **Vrai, mais déjà assumé comme suffisant pour un enfant** |
+
+Les 124 usages d'`innerHTML` du fichier ont été audités un par un (en
+excluant les blobs base64 qui faussent un grep naïf) : sept seulement
+injectent une variable, toutes numériques ou déjà passées par
+`escapeHtml()`. Aucune faille XSS trouvée. Le chargement de Three.js sans
+attribut `integrity` (SRI), également signalé, s'est avéré non pertinent :
+`integrity` ne s'applique pas à un `import()` dynamique, et le fichier
+charge déjà en priorité une copie locale (`./vendor/three.module.js`) avant
+tout repli CDN — une parade plus robuste que le SRI proposé.
+
+Seuls les deux signalements réels ont été corrigés : garde de 10 Mo avant
+lecture d'une photo, et rate-limit de 3 essais / 5 secondes sur la sortie du
+Mode Enfant.
+
+> **Le diff correctif fourni par l'audit n'a pas été appliqué.** Il aurait
+> remplacé la CSP existante par une version sans `'unsafe-inline'`, cassant
+> tous les `onclick=` inline du fichier — structurellement nécessaires dans
+> un mono-fichier sans build. Un correctif généré sans lire le code réel
+> peut casser exactement ce qu'il prétend sécuriser.
