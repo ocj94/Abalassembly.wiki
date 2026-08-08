@@ -370,3 +370,36 @@ repeint une deuxième fois avec un code différent.
 > niveau supérieur du bloc `<script>`. Vérifié explicitement en navigateur
 > que les fonctions existent dès le chargement de la page, sans dépendre
 > de l'ordre d'ouverture des vues.
+
+## Traînée et explosion de lave à l'éjection (v1.51)
+
+Réutilise `ejectAnim`/`ejectAnimStep`, déjà en place depuis longtemps pour
+l'animation de vol d'une bille éjectée — aucun nouveau système d'animation.
+Trois petites fonctions ajoutées (`_ajouterParticuleLave`,
+`_dessinerTraineeLave`, `_dessinerExplosionLave`), strictement conditionnées
+à `boardTheme.theme === 'volcanique'` : aucun autre thème n'est affecté,
+vérifié explicitement (`_volcaniqueActif()` testé sur plusieurs thèmes).
+
+Budget mémoire fixe sur la traînée (40 particules maximum, la plus ancienne
+est retirée quand une nouvelle apparaît) — jamais de fuite même sur une
+trajectoire longue depuis le centre du plateau.
+
+> **La première version se confondait avec le thème lui-même.** Le halo
+> orange de la traînée utilisait la même teinte et la même largeur que les
+> fissures déjà peintes par la recette Volcanique — visuellement invisible
+> en mouvement, noyé dans la texture statique. Trouvé par une vraie capture
+> d'écran d'une éjection en vol, pas supposé correct après lecture du code.
+> Corrigé en ajoutant un cœur vif et étroit par-dessus le halo, seule
+> combinaison qui reste lisible pendant le déplacement.
+
+### Origine : une proposition externe non intégrable, mais l'idée retenue
+
+Un fichier « plateau volcanique jouable à 100% » avait été proposé,
+prétendument branché sur une vraie photo de plateau. Vérifié avant
+d'intégrer quoi que ce soit : React + Tailwind compilé, zéro `<canvas>`,
+dépendance CDN externe (Google Fonts) — et la photo annoncée dans le
+message n'existait **nulle part** dans le fichier livré, une affirmation
+fausse sur son propre contenu. Les règles et la mécanique de jeu
+existaient déjà dans Abalassembly et fonctionnaient correctement ; seuls
+la traînée et l'éclat à l'impact manquaient réellement. Portés ici en
+vanilla JS sur le vrai moteur, pas copiés depuis le fichier proposé.
