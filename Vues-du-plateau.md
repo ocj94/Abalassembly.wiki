@@ -321,3 +321,52 @@ personnalisé.
 > part, pas fait ici. La 3D fonctionne correctement une fois le thème
 > appliqué au vrai plateau (héritage automatique déjà prouvé), simplement
 > sans aperçu avant de cliquer « Appliquer ».
+
+## 12 thèmes supplémentaires et modèle physique par matière (v1.50)
+
+18 nouveaux thèmes de plateau au total (Onyx, Jade, Stardust, Terracotta,
+Banquise, Nacre, Cuivre Patiné, Désert, Abysses, Lave, Marbre Blanc,
+Pastel...), issus de deux séries de propositions externes fact-checkées
+avant intégration. Sur 68 couches soumises au total, **41 plantaient ou
+étaient silencieusement cassées** à l'exécution réelle contre le vrai
+`window.LAYER_TYPES` — pas des détails isolés mais une erreur systématique :
+paramètres inventés (`alpha`, `epaisseur`, `turbulence`, `graine`,
+`couleur1`/`couleur2`) qui ne correspondent à aucune fonction réelle du
+moteur. Reconstruites entièrement avec les vrais paramètres, en gardant les
+intentions colorimétriques d'origine.
+
+**Attention portée aux doublons conceptuels** : « Lave » et « Marbre blanc »
+auraient pu se confondre visuellement avec « Volcanique » et « Marbre »
+déjà existants — vérifié par comparaison de pixels réels que ce n'est pas
+le cas, pas seulement supposé du fait des noms différents.
+
+### roughness/metalness par thème
+
+Jusqu'à la v1.49, un seul couple `roughness`/`metalness` fixe (0.45/0.35)
+s'appliquait à **tous** les matériaux en 3D — le verre et la pierre avaient
+donc la même réponse physique à la lumière que le métal, seule la couleur
+changeait. `THEME_PHYSIQUE` donne à chacun des 28 thèmes (+ le bois) sa
+propre paire de valeurs, cohérente avec sa nature : le verre est lisse et
+non-métallique (`roughness: 0.05`), le métal brossé lisse et métallique
+(`roughness: 0.35, metalness: 0.85`), la pierre mate et non-métallique
+(`roughness: 0.65-0.85`). Combiné aux normal maps procédurales (v1.49), la
+lumière 3D réagit désormais vraiment différemment selon la matière.
+
+### Aperçu 3D en direct dans le Créateur de plateau
+
+Le Créateur de plateau (v1.49) n'avait qu'un aperçu 2D. Un aperçu 3D
+s'ajoute maintenant à côté, sur un simple disque texturé — pas le contour
+hexagonal complet, volontairement, pour rester léger dans un panneau de
+200×200px. Il réutilise **le même canvas peint** que l'aperçu 2D comme
+texture diffuse et comme source pour la normal map procédurale : jamais
+repeint une deuxième fois avec un code différent.
+
+> **Bug de conception trouvé et corrigé pendant le développement** : les
+> fonctions de l'aperçu 3D (`creatorInit3DPreview`, `THEME_PHYSIQUE`,
+> `genererNormalMap`) avaient été ajoutées à l'intérieur de
+> `start3DScene()` — donc n'existaient qu'après que la vraie vue 3D ait été
+> ouverte au moins une fois, ce qui aurait rendu l'aperçu du Créateur
+> inutilisable tant qu'on n'était pas passé par ailleurs. Remontées au
+> niveau supérieur du bloc `<script>`. Vérifié explicitement en navigateur
+> que les fonctions existent dès le chargement de la page, sans dépendre
+> de l'ordre d'ouverture des vues.

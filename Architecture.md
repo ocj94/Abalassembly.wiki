@@ -158,3 +158,29 @@ question « est-ce mon tour ? » plutôt que « quelle couleur je tiens ? ».
 > versions), mais dans l'oubli d'un site d'appel lors du remplacement — un
 > `grep` du nom supprimé après coup, pas seulement une relecture, est ce
 > qui a permis de confirmer qu'aucun ne subsistait.
+
+## Export de position AR, modération du chat, consolidation monCamp() (v1.50)
+
+**Export de position depuis le mode AR** : réutilise `coordToABAPRO()`, la
+même fonction que l'éditeur de position — pas une notation propre au mode
+AR. Copie dans le presse-papier avec repli toast si l'API est indisponible.
+
+**Modération du chat** (insultes / propos haineux / menaces) : filtre local,
+hors ligne, sur les deux chats existants (partie et communauté). Trois
+catégories avec priorité (menace > haine > insulte quand plusieurs motifs
+coexistent dans un message), normalisation contre les contournements par
+répétition de lettres (« coonnnnard » → détecté), escalade après 3 messages
+bloqués d'affilée (chat coupé 60s). Le texte n'est jamais effacé au
+blocage — laissé en place pour correction, pas de punition sur un faux
+positif.
+
+> Le vrai risque d'un filtre de modération n'est pas de laisser passer un
+> message limite, c'est de bloquer des joueurs qui n'ont rien fait de mal.
+> Vérifié explicitement : zéro faux positif sur des messages de jeu normaux
+> contenant des sous-chaînes proches d'un motif interdit (« la constitution
+> du plateau », « connaissais-tu cette ouverture » — le mot « con » ne se
+> déclenche que seul, jamais à l'intérieur d'un autre mot).
+
+**`monCamp()` / `estMonTour()`** : voir la section dédiée plus haut — une
+fonction unique remplace 3 implémentations locales identiques du même
+correctif historique (« noir = moi » codé en dur).
