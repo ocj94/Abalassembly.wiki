@@ -8,16 +8,20 @@ pour le mode **Découverte** d'Abalassembly (7 billes par camp, 6 éjections = d
 
 ## Pourquoi seulement le mode Découverte
 
-En Abalone standard, chaque camp part à 14 billes et perd à la 6e éjection : un camp
-a donc **toujours entre 9 et 14 billes** sur le plateau. Les positions à 4, 5 ou 6 billes
-n'existent tout simplement pas. La plus petite classe de matériel réellement atteignable
-est 9 contre 9 : environ **10¹⁹ positions** même après réduction par les 12 symétries,
-soit plusieurs exaoctets. Une tablebase d'Abalone standard est hors d'atteinte, et une
-tablebase « 3 contre 3 » ne serait jamais consultée une seule fois.
+En Abalone standard, chaque camp part à **14** billes ; le premier qui **éjecte 6** billes
+adverses gagne. **À la fin**, le perdant a exactement **8** billes sur le plateau (14 − 6),
+et le gagnant en a **9 à 14**. **Pendant** la partie (avant la 6ᵉ éjection), chaque camp
+a entre **9 et 14** billes. Les positions à 2, 3, 4, 5 ou 6 billes par camp n'existent
+donc pas en standard. Voir [Règles — matériel et victoire](Regles-materiel-et-victoire).
 
-En mode Découverte (7 billes), un camp perd quand il tombe à 1 bille : les classes
-2v2 et 3v2 sont donc atteignables, et calculables. C'est le seul terrain où la question
-a un sens.
+Même la plus petite classe encore « en cours » (de l'ordre de 9 contre 9) représente
+environ **10¹⁹ positions** après réduction par les 12 symétries — plusieurs exaoctets.
+Une tablebase d'Abalone standard est hors d'atteinte ; une table « 3 contre 3 » ne serait
+de toute façon jamais consultée en partie standard (le match s'arrête à 8 billes pour le perdant).
+
+En mode **Découverte** (7 billes par camp, toujours 6 éjections pour gagner), le perdant
+finit à **1** bille : les classes **2v2** et **3v2** deviennent atteignables et calculables.
+C'est le seul terrain où la question des tablebases a un sens pratique ici.
 
 ## Résultats
 
