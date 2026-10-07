@@ -74,3 +74,16 @@ réinsertion change l'ordre d'énumération sans changer les valeurs), le delta 
 réellement mesurable, la phrase est correctement triée et limitée à 3 composantes.
 Vérifié aussi par exécution réelle dans un navigateur headless : un vrai coup
 choisi par l'IA, une explication calculée, une bulle affichée et lue à l'écran.
+
+## Test des critères de KAAH
+
+*Depuis la v2.49.* Les critères de KAAH (sumito, menace, fourchette, piège, compacité, cases, gain et perte selon le score) sont dans le moteur, éteints par défaut — voir [Réflexion de l'IA](Reflexion-IA). Les activer rend-il l'IA plus forte ? Ils ont un coût : chaque évaluation est plus lente, donc l'IA voit moins loin dans le même temps. Seul un match peut trancher.
+
+Page **Labo**, encadré **« Test : les critères de KAAH »** :
+
+- **Duels** « IA actuelle + critères de KAAH » contre « IA actuelle seule » — le même `duelGame` que le Labo, dans un fil de calcul à part (ni le Labo ni une partie n'en sont gênés).
+- **Par cycles de 4 parties sur la même ouverture** : chaque version joue Noirs puis Blancs, et tient le rôle A puis B. L'avantage d'ouverture s'annule, et l'arbitrage des parties trop longues (fait avec l'évaluation du camp A) aussi.
+- **Verdict SPRT** avec les seuils du Labo (H0 = +0 Elo, H1 = +35 Elo, α = β = 5 %), **après 16 parties au moins et en fin de cycle** — sans ce minimum, une série de victoires au début annule la variance mesurée et le verdict tombait dès la 2ᵉ partie (trouvé par les tests). « Indécis » après 400 parties.
+- **Rien n'est adopté automatiquement.**
+- **Limite** : 600 ms par coup, 80 coups au plus — un régime de recherche courte. Le verdict porte sur lui, pas forcément sur les niveaux 8 à 10.
+

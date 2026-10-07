@@ -9,11 +9,12 @@ Documentation de référence, complémentaire au [README](https://github.com/ocj
 - **[Vérification continue](Verification)** — les trois contrôles qui tournent à chaque poussée
 - **[Ouvertures](Ouvertures)** — posRef vérifié par croisement + arbre de 90 positions avec taux de gain réels
 - **[Solveur d'éjection forcée](Solveur)** — l'équivalent Abalone d'un solveur de mat ; a révélé 6 puzzles cassés dans le jeu
-- **[Labo IA (moteur en jeu)](Labo-IA)** — evaluateBoard, minimax, et "Pourquoi ce coup ?" ; ce qu'une proposition externe croyait manquant contre ce qui existait déjà
+- **[Labo IA (moteur en jeu)](Labo-IA)** — evaluateBoard, minimax, et "Pourquoi ce coup ?" ; ce qu'une proposition externe croyait manquant contre ce qui existait déjà ; test des critères de KAAH
+- **[Réflexion de l'IA](Reflexion-IA)** — le tableau qui montre pourquoi l'IA a joué : profondeurs, 10 premiers coups, critères, suite prévue vérifiée ; les critères de KAAH dans le moteur
 - **[Vues du plateau](Vues-du-plateau)** — 1D, 2D, 3D (les trois jouables) : un seul point d'entrée, le picking 3D, la boîte commune aux trois vues, et comment ajouter une vue
 - **[Règles — matériel et victoire](Regles-materiel-et-victoire)** — 14 − 6 = perdant à **8** billes (pas 9 vs 9) ; mode Découverte ; Abalone+
 - **[Variantes](Variantes)** — objectifs, setups Daisy, neutres / multi-joueurs, ce que couvre le site
-- **[Tablebases de finale](Tablebases)** — 2v2 et 3v2 résolues exhaustivement, méthode, formats, et pourquoi Abalone n'a pas besoin de tablebases
+- **[Tablebases de finale](Tablebases)** — 2v2, 3v2 et **4v2** résolues exhaustivement (4v2 : le camp fort gagne toujours, en 97 demi-coups au plus — prouvé), méthode, formats, utilisation en jeu
 
 ## Liens utiles
 
