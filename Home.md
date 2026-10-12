@@ -4,6 +4,7 @@ Documentation de référence, complémentaire au [README](https://github.com/ocj
 
 ## Pages disponibles
 
+- **[Duel Cerveau](Duel-Cerveau)** — exercices de vitesse contre un ami, en direct (comme Brain Wars) : même position pour les deux, le meilleur score puis le plus rapide gagne
 - **[Référence des notations](Notation-Reference)** — AbaPro, Nacre (KAA), format de position compacte KAA, format interne AO
 - **[Architecture technique](Architecture)** — les deux dépôts, le moteur, Labo local vs distribué, détection hors-ligne, posRef
 - **[Vérification continue](Verification)** — les trois contrôles qui tournent à chaque poussée
@@ -19,5 +20,6 @@ Documentation de référence, complémentaire au [README](https://github.com/ocj
 ## Liens utiles
 
 - 🎮 [Jouer maintenant](https://ocj94.github.io/Abalassembly/)
+- ❓ Aide dans le jeu : menu ☰ → Progresser → **Aide** (11 rubriques, recherche, hors ligne)
 - 🔧 [Backend (dormant)](https://github.com/ocj94/abalassembly-api)
 - 📋 [Tableau de suivi](https://github.com/users/ocj94/projects/1)
