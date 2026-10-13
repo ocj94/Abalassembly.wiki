@@ -87,3 +87,46 @@ Page **Labo**, encadré **« Test : les critères de KAAH »** :
 - **Rien n'est adopté automatiquement.**
 - **Limite** : 600 ms par coup, 80 coups au plus — un régime de recherche courte. Le verdict porte sur lui, pas forcément sur les niveaux 8 à 10.
 
+
+## Labo v4 : des verdicts fiables, plusieurs parties à la fois, les critères de KAAH réglables
+
+*Depuis la v2.54.* Revue du Labo d'auto-amélioration (le banc moteur contre moteur, page **Labo**) : ses verdicts ne tenaient pas.
+
+### Ce qui n'allait pas
+
+| Défaut | Effet |
+|---|---|
+| Verdict compté partie par partie, minimum 8 parties, plafond 60 | 8 victoires de suite donnaient une variance mesurée nulle : verdict immédiat. Et 60 parties, c'est bien trop peu pour trancher : en simulation (≈ 30 % de nulles, le taux mesuré), **96 % des tests d'un mutant sans effet finissaient « indécis »**, et un mutant nettement meilleur (+70 Elo) n'était adopté que 14 fois sur 100 |
+| Parties trop longues arbitrées par l'évaluation du **mutant** | le mutant arbitrait ses propres parties |
+| SPSA : `champion = θ` à chaque itération (2 parties) | les poids de l'IA changeaient sans aucune vérification |
+| « Élo cumulé » = somme des estimations des tests adoptés | chaque test adopté l'est parce qu'il a eu de la chance : la somme gonfle (malédiction du vainqueur) et ne baisse jamais |
+| « ▶ revoir » | le rejeu tirait l'ouverture une 2ᵉ fois puis rejouait les coups enregistrés, **ouverture comprise** : position fausse dès le 7ᵉ coup, captures différentes de la vraie partie |
+| Réglages « Ouverture : demi-coups » et « fenêtre d'équilibre » | affichés, jamais transmis au moteur (6 et 600 en dur) |
+
+### Ce qui change
+
+- **Paires d'ouvertures.** Chaque ouverture tirée au sort est jouée deux fois, couleurs inversées. Le verdict compte des paires : 0, ½, 1, 1½ ou 2 points (« pentanomial »). L'avantage qu'une ouverture donne à une couleur s'annule dans la paire.
+- **GSPRT pentanomial** (l'approximation de Van den Bergh, celle de Fishtest) sur les moyennes de paires, avec un **a priori de Jeffreys** : ½ paire fictive dans chacune des 5 cases. 8 paires gagnées 2-0 ne suffisent plus (LLR 1,90 < 2,94) ; 11 suffisent. Plafond : 250 paires, puis « indécis ».
+- Même modèle simulé, mêmes 30 % de nulles : **+70 Elo adopté plus de 99 fois sur 100** (≈ 140 parties), +35 Elo 68 fois, un mutant sans effet adopté à tort ≈ 4 fois sur 100 (le seuil α = 5 %), −35 Elo rejeté 99,9 fois sur 100.
+- **Arbitrage par consensus** (comme les bancs d'essai d'échecs) : à la limite de coups, captures égales, la victoire n'est donnée que si les deux évaluations, chacune avec ses poids, sont d'accord. Mesuré sur 40 vraies parties avec de petites mutations : les deux règles donnaient le même résultat. L'écart peut venir des grosses valeurs, comme celles des critères de KAAH.
+- **Tri** : les 3 mutants jouent les **mêmes** ouvertures (comparaison plus juste) ; la confirmation, elle, part sur des ouvertures neuves. Si aucun mutant n'atteint 50 % au tri, pas de confirmation : génération suivante.
+- **SPSA vérifié** : θ n'est plus jamais appliqué à l'IA pendant les itérations ; toutes les 50 itérations, un SPRT par paires le confronte au champion, et seule une adoption change l'IA. SPSA asynchrone (chaque itération part du θ du moment), comme les régleurs distribués.
+- **Gain réel mesuré** : après chaque adoption, le champion joue 25 paires contre les poids d'origine ; Elo ± marge à 95 %, courbe. Bouton « Mesurer maintenant ».
+- **Plusieurs parties à la fois** : un fil de calcul par partie, la moitié des cœurs (4 au plus), réglable de 1 à 8. Débit affiché. Une partie bloquée (chien de garde) remplace son fil et se rejoue ; trois de suite mettent en pause. Les résultats d'une phase déjà tranchée sont ignorés (numéro d'époque).
+- **Critères de KAAH réglables** : 16 poids au lieu de 8. Des mutants allument un critère à la valeur de KAAH (« sumito 0→20 ») puis l'ajustent ×1,5 ou ×0,6 ; SPSA les règle avec les autres (départ à la moitié de la valeur de KAAH, sinon θ− reste collé à 0). Case « Régler aussi les critères de KAAH ». Un critère adopté est utilisé par l'IA et apparaît dans le tableau « Réflexion de l'IA ».
+- Le **test des critères de KAAH** utilise les mêmes paires, le même verdict et les mêmes fils de calcul.
+
+### Ce que les parties réelles montrent
+
+Mesuré sur des parties jouées par le moteur lui-même :
+
+| Régime | Parties | Nulles | Décidées par 1 à 2 billes d'avance à la limite | 6 éjections |
+|---|---|---|---|---|
+| Tri (350 ms/coup, 60 coups) | 24 | 16 (67 %) | 8 | 0 |
+| Confirmation (600 ms/coup, 80 coups) | 16 | 5 (31 %) | 10 | 1 |
+
+Au tri, deux parties sur trois finissent sans écart de billes en 60 coups : le tri informe peu. Allonger ses parties le rendrait plus utile, au prix du temps.
+
+### Vérification
+
+12 tests (section 49 de `tests/engine.test.js`) : statistiques par paires ; plusieurs fils en même temps, mêmes ouvertures au tri ; cycle complet tri → confirmation → adoption → bilan → génération suivante ; rejet ; SPSA sans toucher l’IA puis vérifié, et sa partie abandonnée rejouée ; mutants et réglages des critères de KAAH ; reprise d'un état de l'ancien Labo ; chien de garde ; arbitrage par consensus et rejeu exact, sur de vraies parties du moteur. Et un essai réel dans Chromium : 4 fils, 630 parties en deux minutes en réglages rapides, phases enchaînées, aucune erreur.
