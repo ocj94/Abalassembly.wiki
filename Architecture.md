@@ -1,186 +1,179 @@
-# Architecture technique
+🇬🇧 [English version](https://github.com/ocj94/Abalassembly/blob/main/docs-en/Architecture.en.md)
 
-## Vue d'ensemble : deux dépôts, deux rôles
+# Architecture — les schémas
 
-| | [`Abalassembly`](https://github.com/ocj94/Abalassembly) | [`abalassembly-api`](https://github.com/ocj94/abalassembly-api) |
+Quatre cartes pour comprendre comment Abalassembly est construit. Elles sont **écrites à la main** et doivent être mises à jour quand l'architecture change — contrairement à la « Fiche pour IA » du site, qui compte tout à l'exécution. La page Architecture du site en donne la version courte, en français et en anglais.
+
+Vérifié contre le code en v2.96 (avant : v2.66 ; il manquait les poids Texel, la qualité des coups, les humains et les programmes, les 60 positions de départ, les parties citées sans leurs coups et les fichiers APGN, et la règle de sécurité bloquait PlayStrategy). Les chiffres de la page du site sont regroupés dans `ARCHI_CHIFFRES` (`src/main/34-architecture-diagrams-briefing.js`), et un test les compare aux données embarquées : une partie ou un problème de plus, et le test demande la mise à jour.
+
+---
+
+## 1. Comment l'IA choisit son coup
+
+Les questions sont posées dans l'ordre (`aiMove()`) : dès qu'une réponse est oui, l'IA joue le coup trouvé ; sinon, elle passe à la suivante.
+
+```mermaid
+flowchart TD
+    A[Tour de l'IA] --> T{Q1 — Partie de Découverte<br/>à 4 billes contre 2,<br/>hors niveau 1 ?}
+    T -->|oui| T1[Coup parfait de la table 4 contre 2 :<br/>gagner au plus vite, sinon tenir la nulle,<br/>sinon résister le plus longtemps]
+    T -->|non| B{Q2 — Le livre d'ouvertures<br/>suit-il encore la partie ?}
+    B -->|oui| B1[Coup tiré au sort,<br/>pondéré fréquence × taux de victoire]
+    B -->|non| C{Q3 — Moins de 20 coups, et la même<br/>position existe dans une partie<br/>MIGS ou AbalOnline ?<br/>vérifiée en la rejouant}
+    C -->|oui| C1[Coup joué ensuite<br/>dans cette partie]
+    C -->|non| D{Q4 — Moins de 16 coups, et le livre<br/>statique connaît la position ?<br/>à défaut, celui du Labo IA}
+    D -->|oui| D1[Coup du livre]
+    D -->|non| E{Q5 — Niveau 1 ?}
+    E -->|oui| E1[Coup au hasard parmi les 4 premiers :<br/>éjections, poussées, déplacements]
+    E -->|non| F[Recherche alpha-bêta,<br/>poids du style de l'IA<br/>Texel dès le niveau 4<br/>en Auto ou Équilibré]
+    F --> G{Plusieurs cœurs<br/>disponibles ?}
+    G -->|oui| G1[Recherche répartie<br/>sur plusieurs workers]
+    G -->|non| G2[Recherche sur un worker]
+    T1 --> H[Coup joué]
+    B1 --> H
+    C1 --> H
+    D1 --> H
+    E1 --> H
+    G1 --> H
+    G2 --> H
+
+    style T1 fill:#3a3a1a,color:#f0ead6
+    style B1 fill:#3a3a1a,color:#f0ead6
+    style C1 fill:#3a3a1a,color:#f0ead6
+    style D1 fill:#3a3a1a,color:#f0ead6
+    style F fill:#1a3a3a,color:#f0ead6
+```
+
+**À noter :**
+
+- **La question 1** n'existe que depuis la v2.49 : en mode Découverte (7 billes par camp), dès qu'une partie arrive à 4 billes contre 2, l'IA ne calcule plus, elle lit la table de finale (voir plus bas). Au niveau 1, elle ne la consulte pas. Si un morceau de la table manque, il est chargé puis l'IA rejoue ; si le chargement échoue (pas de réseau), l'IA habituelle prend le relais.
+- **Jamais un coup qui revient en arrière** (v2.60) : aux questions 2, 3 et 4, un coup qui ramène une position déjà vue ou défait le coup précédent du même camp n'est jamais retenu ; au niveau 1, seulement s'il n'y a pas d'autre choix parmi les 4.
+- **Le repli par les parties réelles** (question 3), entre les deux livres, est facile à oublier : il ne s'active que dans les vingt premiers coups, quand le livre principal a perdu la trace de la partie mais que la **même** position (atteinte dans un autre ordre) existe dans une partie MIGS ou AbalOnline. Les empreintes ne servent qu'à trouver les candidates : chacune est vérifiée en rejouant sa partie. Jusqu'à la v2.59, ce repli prenait la position historique *la plus proche*, sans seuil : il jouait des coups d'autres parties, souvent d'une autre disposition, et faisait des allers-retours (h9g8 puis g8h9).
+- **Le niveau 1** ne tire pas parmi les 4 *meilleurs* coups : il trie la liste par sorte (éjections d'abord, puis poussées, puis déplacements) et tire parmi les 4 premiers.
+- **Les poids Texel** (v2.75) : en style Auto ou Équilibré, à partir du niveau 4, la recherche utilise les poids que la méthode Texel du Labo a appris sur 15 036 positions calmes de vraies parties (3 819 autres pour vérifier). Ils devinent mieux le gagnant et gagnent leurs duels contre « équilibré ». En option : le style KAAH (les critères de l'appli de Saab : sumito, menace, fourchette, piège, compacité) et le moteur NNUE expérimental, jamais par défaut.
+- **Le style** : la recherche utilise les poids du style choisi pour l'IA, ou, en mode adaptatif, celui déduit de ta façon de jouer (tu exposes tes billes : l'IA divise ; tu attaques fort : elle se solidifie ; tu joues passif : elle presse).
+
+**L'Observatoire IA (v3.05)** observe cette recherche sans la changer. Quand son panneau est ouvert, la page ajoute `observe: 150` au message envoyé aux fils de calcul ; chaque fil envoie alors, au plus toutes les 150 ms, un message `{ progress: 1, w, d, max, i, n, nodes, cuts, tt, ms, roots, depths }` (profondeur, positions, coupures, coups de départ déjà notés sous la forme `[clé, note, positions, éjection adverse]`). Le message final est inchangé et le tableau « Réflexion IA » fournit, après le calcul, les suites prévues et les critères. Sans demande, `_obs` vaut `null` : un test par position, aucun message. Le moteur n'est pas un PVS (fenêtre complète pour chaque coup de départ) ; le panneau le dit, et dit aussi que l'arbre complet n'est pas conservé. Depuis la v3.06, les mesures sont aussi demandées quand le bandeau détaillé est actif (`obsDemande()` : panneau ouvert ou bandeau) ; le plateau de la partie dessine les 3 meilleurs coups du moment (classement de la dernière profondeur terminée par tous les fils, `_obsClassement`) et entoure les billes en danger ou isolées, seulement panneau ouvert et en partie contre l'IA. L'onglet Décision regarde chaque coup un coup plus loin avec les règles du site (`validateMove`, `applyMove`, `getAllMovesForColor`) sur une copie du plateau (`_avecPlateau`) : rien n'est recalculé par le moteur.
+
+---
+
+## 2. D'où viennent les données
+
+Tout part des vraies parties embarquées dans le fichier.
+
+```mermaid
+flowchart LR
+    S1[MIGS<br/>2 589 parties<br/>Belgian Daisy] --> C[Corpus<br/>4 580 parties réelles]
+    S2[AbalOnline<br/>1 890 parties<br/>18 dispositions] --> C
+    S3[Tournoi PlayStrategy 2026<br/>93 parties] --> C
+    S4[Parties de référence<br/>8 parties] --> C
+
+    C --> O[Livres d'ouvertures<br/>arbre de 13 dispositions<br/>et livre statique]
+    C --> E[Empreintes<br/>427 272 positions × 12 dimensions]
+    C --> R[Chaque partie rejouée<br/>coup par coup, hors ligne]
+    C --> P[Problèmes<br/>138, chacun sourcé]
+    C --> LP[Positions du Labo<br/>25 204 calmes + 3 866 départs]
+    C --> L[Bibliothèque de parties<br/>+ 40 parties citées<br/>sans leurs coups]
+    C --> Q[Qualité des coups<br/>analyse hors ligne]
+    C --> HP[Humains ou programmes<br/>par nom, ou marque BOT]
+    C --> AP[games/ : MiGs et PlayStrategy<br/>en APGN, programmes marqués]
+    D[189 positions de départ<br/>dont 37 de gym-abalone<br/>et 129 générées par Claude] --> V[Jouer, Variantes, Éditeur]
+    Q --> ST
+    HP --> ST
+    HP --> MS
+
+    O --> AI[IA]
+    E --> AI
+    E --> AN[Analyse de partie]
+    E --> ST[Statistiques du jeu]
+    R --> ST
+    R --> MS[Mes statistiques,<br/>écran de fin de partie]
+    P --> PB[Problèmes,<br/>Défi du jour]
+    LP --> LAB[Labo IA : duels,<br/>Texel, comme les humains]
+    LAB -->|poids Texel| AI
+
+    style C fill:#3a3a1a,color:#f0ead6
+    style AI fill:#1a3a3a,color:#f0ead6
+```
+
+**Précisions :**
+
+- Les **livres d'ouvertures** et le repli de l'IA (question 3) ne lisent que les parties MIGS et AbalOnline (418 595 positions). Les 8 677 positions des parties PlayStrategy et de référence s'y ajoutent pour les 12 dimensions des Statistiques du jeu (v2.59), d'où 427 272.
+- **Chaque partie rejouée** : `tools/stats-parties.js` rejoue hors ligne, avec le vrai moteur, les 4 580 parties (éjections, sortes de coups, occasions, les 12 dimensions des deux camps aux 20ᵉ, 40ᵉ et 60ᵉ coups) ; le résultat est embarqué compressé. Il nourrit la page Statistiques du jeu (les billes qui tombent, ce qui fait gagner, comment jouent les vrais joueurs — v2.63 à v2.65), les comparaisons de Mes statistiques et la ligne de l'écran de fin de partie. Un test rejoue un échantillon et compare.
+
+- **Positions du Labo** (v2.70) : `tools/labo-positions.js` rejoue hors ligne les parties complètes et garde, pour chacune, jusqu'à 6 positions calmes (aucune éjection possible pour le camp au trait), avec le coup joué et le résultat, et une position de départ entre le 8ᵉ et le 16ᵉ demi-coup, à 0-0. Les duels du Labo partent de ces positions (Marguerite belge par défaut) ; la méthode Texel règle les poids sur les résultats ; « Comme les humains » et « Contre toi » sur les coups joués. Un test vérifie qu'elles suivent le corpus.
+
+- **Qualité des coups** (v2.78) : `tools/qualite-coups.js` analyse hors ligne chaque partie avec le moteur (environ une demi-heure) : billes offertes et prises, coups critiques (un seul coup sûr), coups trouvés. Résultat embarqué compressé, lu par la page Statistiques du jeu.
+- **Humains ou programmes** (v2.91) : `estIA` reconnaît un camp tenu par un programme à son nom exact (MLA, l'IA de lolo, les IA des parties de référence) ou, sur PlayStrategy, à la marque BOT de l'export. D'où le filtre « humains contre humains », les « vrais joueurs » de Mes statistiques (camps humains seulement) et le 🤖 de la bibliothèque.
+- **Les 189 positions de départ** : 23 relues une à une (images, corpus AbalOnline, parties rejouées), 37 relevées par le projet gym-abalone puis vérifiées (v2.93-v2.94), et 129 générées par le LLM Claude Opus 5.5 Extra parmi des milliers de positions, puis mesurées par le moteur (v3.01-v3.04).
+- **Les 40 parties citées sans leurs coups** (v2.87-v2.92) : des traces dans la bibliothèque (numéro MiGs, date, joueurs), dont 2 que le corpus a avec leurs coups.
+- **Les fichiers publiés** : `tools/to-apgn.js` refait `games/migs-2016-2017.apgn` et `games/playstrategy-yearly-2026.apgn` en rejouant chaque partie ; un test vérifie que les fichiers du dépôt sont exactement ce qu'il produit, balises `BlackType` / `WhiteType` des programmes comprises.
+
+Le corpus n'est pas seulement une bibliothèque à consulter : il alimente directement le jeu de l'IA, l'analyse et les statistiques.
+
+---
+
+## 3. Les modes de jeu et les échanges
+
+```mermaid
+flowchart TD
+    M[Écran de configuration] --> A1[Contre l'IA]
+    M --> A2[Deux joueurs<br/>même appareil]
+    M --> A3[Partie en direct<br/>WebRTC, expérimental]
+    M -.-> V[Toutes les dispositions,<br/>dont Découverte : 7 billes]
+
+    A1 --> G[Partie en cours]
+    A2 --> G
+    A3 --> G
+
+    G --> X1[Code de partie<br/>texte à copier-coller]
+    G --> X1b[Liens ?partie= ?pos= ?defi=]
+    G --> X1c[Image à partager<br/>dessinée sur l'appareil]
+    G --> X2[Export/import Aba-Pro,<br/>import APGN]
+    G --> X2b[Fichier de parties<br/>envoyé vers le site]
+    G --> X3[Duel moteur externe<br/>relais manuel des coups]
+    G --> X4[Historique local<br/>200 parties, exportables]
+    X4 -.->|synchro, v2.69| P3[Tes autres appareils<br/>fusion, rien compté deux fois]
+
+    X2 -.->|aucun serveur| EXT[Autre programme<br/>d'Abalone]
+    A3 -.->|connexion directe| P2[Autre appareil]
+    PS[PlayStrategy<br/>serveur extérieur] -.->|lecture seule| G2[Suivre une partie en direct,<br/>importer un tournoi]
+
+    style G fill:#3a3a1a,color:#f0ead6
+    style A3 fill:#3a2a1a,color:#f0ead6
+    style PS fill:#3a2a1a,color:#f0ead6
+```
+
+Le site n'a pas de serveur de jeu. Le code de partie, les liens, l'image, les exports et le fichier d'historique marchent même sans réseau : il suffit de transmettre un texte, une adresse, une image ou un fichier. Le lien `?partie=` encode le même code que « Partie par code », juste porté par l'adresse ; `?pos=` porte une position, `?defi=` un défi du jour.
+
+**Trois choses à savoir :**
+
+- **La partie en direct** relie les deux navigateurs directement (WebRTC). Les codes de connexion s'échangent à la main ; un serveur public (STUN) aide seulement les deux appareils à se trouver.
+- **Synchroniser mes appareils** (v2.69) : la même connexion directe que la partie en direct, ou un fichier. Les deux appareils fusionnent leurs données de jeu (historique, progression, problèmes, cartes de chaleur…) : les parties s'ajoutent sans doublon, une suppression se propage, et chaque compteur garde la part de chaque appareil (un compteur « G-counter ») pour que rien ne soit compté deux fois. Les réglages, le Labo et la partie en cours restent sur chaque appareil.
+- **PlayStrategy** (v2.48) : suivre une partie en direct, voir les tournois, en importer un. Le site interroge le serveur de PlayStrategy en lecture seule ; il n'envoie rien d'autre qu'un pseudo ou un lien. Jusqu'à la v2.95, la règle de sécurité du site (`connect-src 'self'`) bloquait pourtant ces connexions : depuis la v2.96, elle autorise `https://playstrategy.org`, et lui seul.
+
+---
+
+## 4. Les tables de finale
+
+Une partie normale (14 billes par camp) n'arrive jamais à ces finales : elle s'arrête dès qu'un camp a perdu 6 billes. Elles servent au **mode Découverte**, joué avec 7 billes, où un camp perd quand il tombe à 1 bille.
+
+| Table | Ce qu'elle dit | Où elle sert |
 |---|---|---|
-| Rôle | Le jeu, en ligne, actif | Backend RGPD-ready, **dormant** |
-| Stack | HTML/CSS/JS, un seul fichier, zéro dépendance | Node + Fastify + PostgreSQL + Redis |
-| État | https://ocj94.github.io/Abalassembly/ | Construit, testé (62 tests, CI verte), non déployé |
+| 2 contre 2, 3 contre 2 | **99,9 % de nulles** (2v2 : 99,90 % ; 3v2 : 99,85 %) | Découverte, page Tables de finale, trainer « Finale prouvée » (gain démontré par induction rétrograde, pas estimé) |
+| 4 contre 2 (v2.49) | **Résolue et prouvée** : 140 575 680 positions, chacune recontrôlée. Avec le trait, le camp fort gagne toujours, en 97 demi-coups au plus | **L'IA en Découverte** (question 1), verdict « les Noirs gagnent en N demi-coups », page Tables de finale, Trainer |
+| 3 contre 3 | Calculée et validée : 2 positions gagnantes sur 224 millions | Pas mise en ligne |
+| 4 contre 3 et au-delà | ~2,5 milliards de positions après symétrie | Hors de portée d'un site en un seul fichier |
 
-Le jeu n'appelle le backend que si `BACKEND.enabled = true` dans son code — ce n'est pas le cas. Tant que ce drapeau reste à `false`, le site ne collecte rien et ne contacte aucun serveur.
+La table 4 contre 2 n'est pas dans le fichier : elle est découpée en 689 morceaux (`tablebase/4v2/`, 45 Mo en tout), chargés depuis le site quand une partie y arrive, chacun vérifié par son empreinte SHA-256. Détails : `tablebase/RESULTS.md` et [Calcul distribué](Calcul-distribue).
 
-## Le moteur (`index.html`)
+---
 
-- **Génération de coups** : en ligne (pousées, sumito 2v1/3v1/3v2), latéraux (broadside), sur un plateau hexagonal à 61 cases. Coordonnées internes en `(r,c)`, converties en axiales `(q,r)` pour les calculs géométriques (rotation, voisinage).
-- **Recherche IA** : alpha-bêta avec PVS/NegaScout (~5-6× plus rapide que la version naïve), table de transposition, killer moves, quiescence search. Tourne dans un **Web Worker** dédié pour ne jamais geler l'interface.
-- **Évaluation** : pondération de 6 facteurs (centre, cohésion, bord, mobilité, isolement, danger) — les mêmes clés `EVAL_W` utilisées côté client ET côté serveur (Labo distribué).
-- **5 dispositions officielles** : standard, belge, allemande, hollandaise, suisse — définies une fois (`LAYOUTS`), réutilisées partout (moteur, Labo, importateur).
+## Ce que ces schémas ne montrent pas
 
-## Labo local vs Labo distribué
+- Le détail de l'évaluation (huit poids ajustés par SPSA) — voir [Moteur expérimental](Moteur-experimental)
+- Pourquoi le NNUE n'est pas activé par défaut — voir la mesure du 0/53 sur la même page
+- Les limites du multi-worker — voir [Moteur multi-worker](Moteur-multi-worker)
+- Comment les empreintes sont calculées — voir [Empreintes historiques](Empreintes-historiques)
 
-Les deux partagent la même méthodologie (SPRT — test séquentiel de Wald, façon Fishtest/[OpenBench](https://github.com/AndyGrant/OpenBench)), mais à des échelles différentes :
-
-- **Local** : tourne dans le navigateur, `localStorage`, un seul joueur. Le champion validé réécrit en direct le style « équilibré » de l'IA — l'IA que vous affrontez évolue réellement d'une session à l'autre.
-- **Distribué** (`abalassembly-api`, `/lab/*`) : plusieurs joueurs contribuent au même test collectif. Chaque soumission est **vérifiée par rejeu du vrai moteur** (`src/engine.js`, extrait du code du jeu, isolé par requête pour rester sûr en concurrence) — légalité des coups, authenticité de la position de départ, cohérence du résultat annoncé. Diversité des 5 ouvertures et équilibrage de la couleur jouée par le candidat, gérés par équilibrage glouton.
-
-**Ce qui n'est PAS vérifié côté serveur** : la réflexion de l'IA elle-même (recherche/évaluation) n'est jamais rejouée pour chaque soumission — seulement la légalité et le résultat de la partie témoin. Limite assumée, documentée dans le README du backend.
-
-## Détection de plateau — 100 % hors-ligne
-
-Remplace un ancien appel à une API externe (qui ne fonctionnait que dans l'environnement claude.ai) par de la géométrie pure :
-
-1. L'utilisateur tape les 4 coins connus du plateau sur sa photo (comme un scanner de documents)
-2. Calcul d'une **homographie** (transformation projective) reliant la géométrie idéale du plateau à la photo, quel que soit l'angle de prise de vue
-3. Échantillonnage de la couleur à l'emplacement calculé de chacune des 61 cases
-4. Classification en 2 étapes, auto-calibrée sur la photo (pas de seuil fixe) : distance chromatique au bois (bille vs case vide), puis luminosité (noir vs blanc) — robuste même si une couleur est totalement absente du plateau
-
-Validé sur 4 scénarios synthétiques (position complète, milieu de partie éparse, une seule couleur présente, plateau vide) : 100 % de précision sur chacun.
-
-## Position de référence (`posRef`)
-
-Forme canonique d'une position parmi ses 12 symétries du plateau hexagonal (6 rotations à 60° × 2 avec/sans miroir). Les formules de rotation et de miroir sont vérifiées par calcul de clôture sur les 61 vraies cases — jamais recopiées à la main. Appliqué concrètement : confirme qu'aucun des 80 puzzles du jeu n'est le doublon géométrique d'un autre.
-
-## Rendu du plateau : un contrat unique
-
-`drawBoard(opts)` dessine **tous** les plateaux de l'application — partie, Éditeur, Puzzles, Analyse, Tutoriel — et les vues 1D et 3D se raccrochent au même cycle de rafraîchissement. Deux règles en découlent, détaillées dans **[Vues du plateau](Vues-du-plateau)** :
-
-- **Une vue ne connaît aucune règle du jeu.** Elle désigne une case et appelle `handleClick(r, c)`, point d'entrée unique du moteur. C'est ce qui rend les vues 1D et 2D interchangeables en cours de partie sans une ligne de code de synchronisation.
-- **Toute couche qui lit un état global de la partie est conditionnée par une option** (`hideGutter`, `hideGameOverlays`, `gutterCounts`), activée par défaut sur les plateaux qui ne sont pas la partie. Faute de quoi la flèche du dernier coup ou les billes éjectées de la partie précédente réapparaissent sur l'Éditeur — le défaut s'est produit deux fois, pour deux couches différentes, avant que le principe ne soit généralisé.
-
-## Conventions de développement (pour qui contribue)
-
-- **Jamais de constante géométrique recopiée à la main** — toujours dérivée par calcul et vérifiée par un test de clôture ou de cohérence. Deux bugs réels de la session sont nés de constantes mal recopiées (une direction opposée, une fonction de tri de ligne) — repérés uniquement grâce à des tests qui comparaient au vrai moteur plutôt que de faire confiance à la logique écrite.
-- **Toute nouvelle fonctionnalité touchant au moteur est testée contre le vrai moteur**, jamais une réimplémentation isolée jugée sur sa seule cohérence interne.
-- **Mono-fichier préservé** côté jeu : pas de build, pas de `node_modules`, distribution par simple copie du HTML.
-
-## Mode AR : le pont entre la détection photo et le flux vidéo live
-
-Ajouté en v1.48, mais sans ajouter de logique de jeu nouvelle : le mode AR
-(Détection → AR Live) réutilise **telles quelles** les fonctions déjà
-validées de la détection photo (`detComputeHomography`, `detApplyHomography`,
-`detSamplePatch`, `detClassify`) et du moteur de jeu (`validateMove`,
-`applyMove`, `undoMove`, `evaluateBoard`) — aucune n'a été réimplémentée pour
-l'occasion, contrairement à un prototype externe proposé qui refaisait sa
-propre géométrie de coups légaux et sa propre heuristique de « meilleur
-coup » en React, incompatible avec le principe mono-fichier vanilla du
-projet.
-
-**Le point technique délicat** : les coups légaux et le meilleur coup
-dépendent de `validateMove`/`applyMove`/`evaluateBoard`, qui lisent tous le
-`board` global de la partie réelle — pas le plateau détecté par la caméra.
-La solution retenue : échanger temporairement `board` (et les compteurs de
-capture) pour le plateau AR, calculer, puis restaurer — **toujours de façon
-synchrone, jamais de `await` entre l'échange et la restauration**, ce qui
-garantit qu'aucune autre partie de l'application ne peut lire un état
-incohérent pendant le calcul. Vérifié explicitement : après tout calcul AR
-(coups légaux ou meilleur coup), le `board` et les compteurs de capture
-réels sont comparés bit à bit à leur valeur d'avant l'appel.
-
-> `detRcToAx` (détection) et `rcToAxial` (moteur de jeu) se sont révélées
-> être **exactement** la même formule, vérifié avant d'écrire une seule
-> ligne du mode AR — c'est ce qui rend l'échange de `board` sûr : les
-> indices `(r,c)` du plateau détecté par caméra sont directement compatibles
-> avec ceux qu'attend le vrai moteur, sans table de conversion.
-
-## 10 nouveaux thèmes de plateau, un seul mécanisme (v1.48)
-
-Métal, Bronze, Cuivre, Ardoise, Granite, Verre, Béton, Corail, Glace,
-Carbone — chacun avec sa propre gouttière colorée (`gutterOuter`/`gutGrad`/
-`trim`/`surf`) et sa propre recette de couches (`THEME_RECIPES`), construits
-exclusivement à partir des 11 motifs déjà catalogués par le moteur générique
-de la v1.46 (voir [Vues du plateau](Vues-du-plateau)) — aucun nouveau type
-de couche créé. La 3D hérite des 10 nouveaux thèmes **sans une seule ligne
-de code 3D modifiée** : `peindreTextureTheme` (3D) et `peindreTextureTheme2D`
-consomment le même `window.THEME_RECIPES` — la preuve que le refactor en
-moteur de couches de la v1.46 tient sa promesse à sa première vraie mise à
-l'épreuve à grande échelle.
-
-> Vérifié par comparaison de pixels réels (pas seulement « le code
-> s'exécute ») que les 10 nouveaux thèmes sont visuellement distincts entre
-> eux et des thèmes existants — deux recettes qui ne diffèrent que par une
-> teinte proche peuvent sembler différentes dans le code et se révéler
-> quasi identiques une fois rendues.
-
-## Audit de sécurité externe : fact-checké avant d'agir, pas appliqué tel quel
-
-Un audit de sécurité produit par un outil externe a signalé 5 points sur le
-fichier déployé. Vérifiés un par un contre le code réel avant toute
-correction :
-
-| Signalement | Verdict |
-|---|---|
-| Pas de CSP | **Faux** — CSP complète déjà présente |
-| Clé AES stockée en `localStorage` | **Faux** — dérivée par PBKDF2, gardée en mémoire uniquement, jamais persistée |
-| XSS via `innerHTML` sur le pseudo | **Faux** — déjà échappé via `escapeHtml()` |
-| Upload photo sans limite de taille | **Vrai** |
-| Sortie Mode Enfant par calcul trop simple | **Vrai, mais déjà assumé comme suffisant pour un enfant** |
-
-Les 124 usages d'`innerHTML` du fichier ont été audités un par un (en
-excluant les blobs base64 qui faussent un grep naïf) : sept seulement
-injectent une variable, toutes numériques ou déjà passées par
-`escapeHtml()`. Aucune faille XSS trouvée. Le chargement de Three.js sans
-attribut `integrity` (SRI), également signalé, s'est avéré non pertinent :
-`integrity` ne s'applique pas à un `import()` dynamique, et le fichier
-charge déjà en priorité une copie locale (`./vendor/three.module.js`) avant
-tout repli CDN — une parade plus robuste que le SRI proposé.
-
-Seuls les deux signalements réels ont été corrigés : garde de 10 Mo avant
-lecture d'une photo, et rate-limit de 3 essais / 5 secondes sur la sortie du
-Mode Enfant.
-
-> **Le diff correctif fourni par l'audit n'a pas été appliqué.** Il aurait
-> remplacé la CSP existante par une version sans `'unsafe-inline'`, cassant
-> tous les `onclick=` inline du fichier — structurellement nécessaires dans
-> un mono-fichier sans build. Un correctif généré sans lire le code réel
-> peut casser exactement ce qu'il prétend sécuriser.
-
-## `monCamp()` / `estMonTour()` : un point de vérité pour « qui je suis » (v1.49)
-
-Le bug « noir = moi » — supposer en dur que le joueur humain tient toujours
-les noirs, faux dès qu'il joue blanc — s'était produit indépendamment à
-trois endroits : l'horloge (`_clockMine()`), l'attribution de la heatmap
-(un `_mine` local), et les métriques de style (`recordPlayerMove`, un
-`_myCol` local). Chacun avait déjà été corrigé individuellement, avec
-exactement la même logique recopiée trois fois plutôt que centralisée.
-
-`monCamp()` est désormais l'unique source : la couleur que l'humain tient
-réellement (`humanColor` en mode IA, convention « noir = joueur local » en
-mode 2 joueurs locaux — les deux joueurs partagent le même profil sur
-l'appareil). `estMonTour()` l'accompagne pour les appelants qui posent la
-question « est-ce mon tour ? » plutôt que « quelle couleur je tiens ? ».
-
-> **Ceci n'était pas la correction d'un bug** — les trois anciennes
-> implémentations étaient déjà correctes individuellement, vérifié avant
-> de toucher au code. C'était une consolidation pure : le risque n'est
-> donc pas dans le comportement (identique, vérifié sur 6 scénarios
-> `gameMode`/`humanColor` par comparaison directe aux 3 anciennes
-> versions), mais dans l'oubli d'un site d'appel lors du remplacement — un
-> `grep` du nom supprimé après coup, pas seulement une relecture, est ce
-> qui a permis de confirmer qu'aucun ne subsistait.
-
-## Export de position AR, modération du chat, consolidation monCamp() (v1.50)
-
-**Export de position depuis le mode AR** : réutilise `coordToABAPRO()`, la
-même fonction que l'éditeur de position — pas une notation propre au mode
-AR. Copie dans le presse-papier avec repli toast si l'API est indisponible.
-
-**Modération du chat** (insultes / propos haineux / menaces) : filtre local,
-hors ligne, sur les deux chats existants (partie et communauté). Trois
-catégories avec priorité (menace > haine > insulte quand plusieurs motifs
-coexistent dans un message), normalisation contre les contournements par
-répétition de lettres (« coonnnnard » → détecté), escalade après 3 messages
-bloqués d'affilée (chat coupé 60s). Le texte n'est jamais effacé au
-blocage — laissé en place pour correction, pas de punition sur un faux
-positif.
-
-> Le vrai risque d'un filtre de modération n'est pas de laisser passer un
-> message limite, c'est de bloquer des joueurs qui n'ont rien fait de mal.
-> Vérifié explicitement : zéro faux positif sur des messages de jeu normaux
-> contenant des sous-chaînes proches d'un motif interdit (« la constitution
-> du plateau », « connaissais-tu cette ouverture » — le mot « con » ne se
-> déclenche que seul, jamais à l'intérieur d'un autre mot).
-
-**`monCamp()` / `estMonTour()`** : voir la section dédiée plus haut — une
-fonction unique remplace 3 implémentations locales identiques du même
-correctif historique (« noir = moi » codé en dur).
+---
+_Page recopiée de [`docs-fr/Architecture.fr.md`](https://github.com/ocj94/Abalassembly/blob/main/docs-fr/Architecture.fr.md) : la corriger dans le dépôt, la copie suivante écraserait une modification faite ici._

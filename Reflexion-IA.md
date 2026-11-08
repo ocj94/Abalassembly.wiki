@@ -1,6 +1,12 @@
+🇬🇧 [English version](https://github.com/ocj94/Abalassembly/blob/main/docs-en/Reflexion-IA.en.md)
+
 # Réflexion de l'IA
 
-*Depuis la v2.49.* Le tableau qui montre **pourquoi** l'IA a joué son coup, sur le modèle de celui de [KAAH](https://saabalone.github.io/KAAH_Test/) (l'application de Saab), mais calculé par le moteur d'Abalassembly.
+*Depuis la v2.49.* Après le coup, le tableau qui montre **pourquoi** l'IA a joué son coup, sur le modèle de celui de [KAAH](https://saabalone.github.io/KAAH_Test/) (l'application de Saab), mais calculé par le moteur d'Abalassembly.
+
+![Le tableau « Réflexion de l'IA » : 10 premiers coups par profondeur, critères, suite prévue sur un petit plateau](https://raw.githubusercontent.com/ocj94/Abalassembly/main/docs-img/reflexion-ia.webp)
+
+*Capture du vrai site : le tableau ouvert depuis un coup de l'IA, la première ligne touchée pour voir sa suite prévue sur le petit plateau (chaque bille déplacée numérotée).*
 
 ## Où le voir
 
@@ -47,4 +53,11 @@ Une ligne **Position** donne la valeur des critères au départ. **Seuls les cri
 | Fourch. | chaque poussée au-delà de la première | 60 |
 | Piège | billes des deux couronnes extérieures sans aucun pas vers le centre (exemple de Saab : a3 entourée de b3, b4, c4) | 40 |
 
-Pour jouer avec : **Configurer avant de jouer → Style → KAAH (expérimental)**. Pour savoir s'ils rendent l'IA plus forte : le test au [Labo](Labo-IA#test-des-critères-de-kaah).
+> **Depuis la v2.75**, à partir du niveau 4 en style Auto ou Équilibré, l'IA juge avec des poids réglés sur les vraies parties du corpus (méthode Texel). Ces poids donnent aussi une valeur à certains de ces critères : sur la capture ci-dessus (niveau 6, « style Texel »), on voit Cases, Compac., Sumito, Fourch. et Piège dans le tableau, chacun avec son poids entre parenthèses.
+
+Pour jouer avec : **Configurer avant de jouer → Style → KAAH (expérimental)**. Pour savoir s'ils rendent l'IA plus forte : le test au [Labo](https://github.com/ocj94/Abalassembly/wiki/Labo-IA#test-des-crit%C3%A8res-de-kaah).
+
+Pour voir ce que l'IA calcule **pendant** sa réflexion, coup après coup et en direct, voir [Observatoire IA](Observatoire-IA). Pour analyser une partie entière : [Analyser une partie](Analyse).
+
+---
+_Page recopiée de [`docs-fr/Reflexion-IA.fr.md`](https://github.com/ocj94/Abalassembly/blob/main/docs-fr/Reflexion-IA.fr.md) : la corriger dans le dépôt, la copie suivante écraserait une modification faite ici._
